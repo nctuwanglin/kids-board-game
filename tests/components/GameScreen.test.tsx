@@ -18,9 +18,11 @@ const appCss = readFileSync('src/app/app.css', 'utf8');
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
+  getCalls = 0;
   setCalls = 0;
 
   getItem(key: string): string | null {
+    this.getCalls += 1;
     return this.values.get(key) ?? null;
   }
 
@@ -559,6 +561,30 @@ it('removes the rabbit hint from view and availability when parent move hints ar
   expect(screen.queryByRole('img', { name: '提示燈籠' })).not.toBeInTheDocument();
 });
 
+it('does not read or reconcile stale storage when the App provides the current data source', () => {
+  const storage = new MemoryStorage();
+  const stale = createDefaultAppData();
+  stale.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 0 };
+  saveAppData(storage, stale);
+  storage.getCalls = 0;
+  storage.setCalls = 0;
+  const current = createDefaultAppData();
+  current.settings.moveHints = false;
+
+  render(
+    <GameScreen
+      data={current}
+      mode="local-two-player"
+      npcDifficulty="practice"
+      storage={storage}
+    />,
+  );
+
+  expect(storage.getCalls).toBe(0);
+  expect(storage.setCalls).toBe(0);
+  expect(screen.queryByRole('button', { name: '小兔子提示' })).not.toBeInTheDocument();
+});
+
 it('pauses the board until the child chooses to continue', async () => {
   const user = userEvent.setup();
   render(
@@ -594,6 +620,9 @@ it('shows the local player handoff and rotates only when the setting is enabled'
   expect(rotatedRender.container.querySelector('.reversi-board')).toHaveClass('board-rotated');
   expect(screen.getByRole('grid', { name: '黑白棋棋盤，第二位玩家方向' }))
     .toHaveAttribute('data-board-orientation', 'second-player');
+  expect(rotatedRender.container.querySelectorAll(
+    '.board-rotated .board-readable-content',
+  ).length).toBeGreaterThan(0);
 
   rotatedRender.unmount();
   const fixedRender = render(
@@ -601,6 +630,19 @@ it('shows the local player handoff and rotates only when the setting is enabled'
   );
   await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
   expect(fixedRender.container.querySelector('.reversi-board')).not.toHaveClass('board-rotated');
+
+  fixedRender.unmount();
+  const singleData = createDefaultAppData();
+  singleData.settings.rotateTwoPlayerBoard = true;
+  const singleRender = render(
+    <GameScreen
+      data={singleData}
+      mode="single"
+      npcDifficulty="practice"
+      storage={new MemoryStorage()}
+    />,
+  );
+  expect(singleRender.container.querySelector('.reversi-board')).not.toHaveClass('board-rotated');
 });
 
 it('locks input for the NPC reply and single-player undo removes both moves', async () => {

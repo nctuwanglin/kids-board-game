@@ -27,6 +27,7 @@ export interface ParentAreaProps {
   readonly onBack: () => void;
   readonly onChange: (data: AppDataV1) => void;
   readonly onReset: (data: AppDataV1) => void;
+  readonly onStorageAvailable?: () => void;
   readonly onStorageUnavailable?: () => void;
 }
 
@@ -53,7 +54,11 @@ const WARNING_COPY: Record<Exclude<OperationWarning, undefined>, string> = {
 };
 
 function summaryResultLabel(summary: GameSummary): string {
-  if (summary.result === 'draw') return '平手';
+  if (summary.mode === 'local-two-player') {
+    if (summary.result === 'draw') return '和局';
+    return summary.result === 'win' ? '先手獲勝' : '後手獲勝';
+  }
+  if (summary.result === 'draw') return '和局';
   return summary.result === 'win' ? '獲勝' : '落敗';
 }
 
@@ -115,7 +120,7 @@ function RecentGames({ data }: { readonly data: AppDataV1 }) {
                 <strong>{game?.gameName ?? '棋局'}・{summaryResultLabel(summary)}</strong>
                 <span>{summary.mode === 'single' ? '單人' : '雙人同機'}</span>
                 <span>{summaryActivityLabel(summary)}</span>
-                <span>{DIFFICULTY_LABELS[summary.difficulty]}</span>
+                {summary.mode === 'single' && <span>{DIFFICULTY_LABELS[summary.difficulty]}</span>}
                 <span>使用提示 {summary.hints} 次</span>
                 <time dateTime={new Date(summary.completedAt).toISOString()}>
                   {formatCompletedAt(summary.completedAt)}
@@ -154,6 +159,7 @@ export function ParentArea({
   onBack,
   onChange,
   onReset,
+  onStorageAvailable,
   onStorageUnavailable,
 }: ParentAreaProps) {
   const [unlocked, setUnlocked] = useState(false);
@@ -184,6 +190,11 @@ export function ParentArea({
     if (!result.ok) {
       setWarning('save-failed');
       onStorageUnavailable?.();
+    } else {
+      setWarning((current) => (
+        current === 'save-failed' || current === 'storage-unavailable' ? undefined : current
+      ));
+      onStorageAvailable?.();
     }
   };
 

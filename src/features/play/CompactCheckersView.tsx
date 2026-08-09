@@ -43,7 +43,7 @@ export function CompactCheckersView({
         {cells.map((cell) => (
           <span
             aria-hidden="true"
-            className={`checkers-overview-hole${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}`}
+            className={`checkers-overview-hole board-readable-content${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
             style={positionStyle(cell.position)}
           >

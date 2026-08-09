@@ -70,7 +70,7 @@ export function BoardView({
       style={{ '--board-size': size, '--board-cols': cols, '--board-rows': rows } as React.CSSProperties}
     >
       {boardClassName === 'xiangqi-board' && (
-        <span aria-hidden="true" className="xiangqi-river-label">楚河漢界</span>
+        <span aria-hidden="true" className="xiangqi-river-label board-readable-content">楚河漢界</span>
       )}
       {cells.map((cell) => (
         <button
@@ -88,17 +88,25 @@ export function BoardView({
           onClick={() => onCellPress(cell.position)}
         >
           {cell.palaceLine && <span aria-hidden="true" className="xiangqi-palace-line" />}
-          {cell.terrainCue && <span aria-hidden="true" className="terrain-cue">{cell.terrainCue}</span>}
+          {cell.terrainCue && (
+            <span aria-hidden="true" className="terrain-cue board-readable-content">
+              {cell.terrainCue}
+            </span>
+          )}
           {cell.piece && (
-            <span aria-hidden="true" className={`disc disc-${cell.piece}`} />
+            <span aria-hidden="true" className={`disc disc-${cell.piece} board-readable-content`} />
           )}
           {cell.pieceGlyph && (
             <span aria-hidden="true" className={cell.pieceClassName}>
-              <span className="piece-glyph">{cell.pieceGlyph}</span>
-              {cell.pieceSideCue && <span className="side-cue">{cell.pieceSideCue}</span>}
+              <span className="piece-glyph board-readable-content">{cell.pieceGlyph}</span>
+              {cell.pieceSideCue && (
+                <span className="side-cue board-readable-content">{cell.pieceSideCue}</span>
+              )}
             </span>
           )}
-          {cell.legalDestination && <span aria-hidden="true" className="forest-berry">●</span>}
+          {cell.legalDestination && (
+            <span aria-hidden="true" className="forest-berry board-readable-content">●</span>
+          )}
         </button>
       ))}
     </div>

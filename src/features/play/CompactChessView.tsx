@@ -40,7 +40,7 @@ export function CompactChessView({
         {cells.map((cell) => (
           <span
             aria-hidden="true"
-            className={`compact-chess-overview-cell${cell.squareShade ? ` is-${cell.squareShade}` : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}`}
+            className={`compact-chess-overview-cell board-readable-content${cell.squareShade ? ` is-${cell.squareShade}` : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
           >
             {cell.pieceGlyph}

@@ -4,7 +4,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 
 const HOLD_DURATION_MS = 3_000;
@@ -23,6 +23,7 @@ export function ParentGate({ onBack, onUnlock }: ParentGateProps) {
   const intervalRef = useRef<number | null>(null);
   const startedAtRef = useRef(0);
   const unlockedRef = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const clearTimers = () => {
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
@@ -63,29 +64,57 @@ export function ParentGate({ onBack, onUnlock }: ParentGateProps) {
 
   useEffect(() => {
     const handleWindowBlur = () => cancelHold();
+    const handleWindowPointerEnd = (event: globalThis.PointerEvent) => {
+      if (sourceRef.current === 'pointer' && pointerIdRef.current === (event.pointerId ?? 0)) {
+        cancelHold();
+      }
+    };
+    const handleWindowPointerMove = (event: globalThis.PointerEvent) => {
+      if (sourceRef.current !== 'pointer' || pointerIdRef.current !== (event.pointerId ?? 0)) return;
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      if (event.clientX < rect.left || event.clientX > rect.right
+        || event.clientY < rect.top || event.clientY > rect.bottom) {
+        cancelHold();
+      }
+    };
+    const handleButtonPointerLeave = (event: globalThis.PointerEvent) => {
+      if (sourceRef.current !== 'pointer' || pointerIdRef.current !== (event.pointerId ?? 0)) return;
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect || event.clientX < rect.left || event.clientX > rect.right
+        || event.clientY < rect.top || event.clientY > rect.bottom) {
+        cancelHold();
+      }
+    };
+    const handleLostPointerCapture = (event: globalThis.PointerEvent) => {
+      if (sourceRef.current === 'pointer' && pointerIdRef.current === (event.pointerId ?? 0)) {
+        cancelHold();
+      }
+    };
+    const button = buttonRef.current;
+    button?.addEventListener('lostpointercapture', handleLostPointerCapture);
+    button?.addEventListener('pointerleave', handleButtonPointerLeave);
     window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointerup', handleWindowPointerEnd);
     return () => {
+      button?.removeEventListener('lostpointercapture', handleLostPointerCapture);
+      button?.removeEventListener('pointerleave', handleButtonPointerLeave);
       window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
       clearTimers();
       sourceRef.current = null;
       pointerIdRef.current = null;
     };
   }, []);
 
-  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (sourceRef.current !== null || (event.button ?? 0) !== 0) return;
     const pointerId = event.pointerId ?? 0;
     startHold('pointer', pointerId);
-    try {
-      event.currentTarget.setPointerCapture?.(pointerId);
-    } catch {
-      // Pointer capture is an enhancement; document-level cancellation still applies.
-    }
-  };
-
-  const cancelMatchingPointer = (event: PointerEvent<HTMLButtonElement>) => {
-    if (sourceRef.current !== 'pointer' || pointerIdRef.current !== (event.pointerId ?? 0)) return;
-    cancelHold();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -127,16 +156,13 @@ export function ParentGate({ onBack, onUnlock }: ParentGateProps) {
           aria-label="進入家長專區"
           className="parent-gate-button"
           data-target-size="48px"
+          ref={buttonRef}
           type="button"
           style={{ '--gate-progress': `${progress * 360}deg` } as CSSProperties}
           onBlur={cancelHold}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
-          onLostPointerCapture={cancelMatchingPointer}
-          onPointerCancel={cancelMatchingPointer}
           onPointerDown={handlePointerDown}
-          onPointerLeave={cancelMatchingPointer}
-          onPointerUp={cancelMatchingPointer}
         >
           <span aria-hidden="true">按住</span>
         </button>

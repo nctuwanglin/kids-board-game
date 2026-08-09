@@ -18,6 +18,7 @@ import {
   defaultStorageAdapter,
   loadAppData,
   saveAppData,
+  type LoadResult,
   type SaveResult,
   type StorageAdapter,
 } from '../../core/storage/store';
@@ -324,8 +325,10 @@ export function GameScreen({
 }: GameScreenProps) {
   const adapter = gameAdapterFor(gameId);
   const lesson = lessonFor(adapter, initialLesson);
-  const [openingLoad] = useState(() => loadAppData(storage));
-  const [openingData] = useState(() => appData ?? openingLoad.data);
+  const [openingLoad] = useState((): LoadResult => (
+    appData === undefined ? loadAppData(storage) : { data: appData }
+  ));
+  const [openingData] = useState(() => openingLoad.data);
   const [restoredGame] = useState(() => restoreGame(
     adapter, mode, initialLesson, storage, npcDifficulty, openingData,
   ));

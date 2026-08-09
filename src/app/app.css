@@ -1762,9 +1762,17 @@ h2 {
   transform: rotate(180deg);
 }
 
+.board-rotated .board-readable-content {
+  transform: rotate(180deg);
+}
+
 .compact-board-rotated .checkers-overview,
 .compact-board-rotated .compact-chess-overview,
 .compact-board-rotated .compact-xiangqi-overview {
+  transform: rotate(180deg);
+}
+
+.compact-board-rotated .board-readable-content {
   transform: rotate(180deg);
 }
 

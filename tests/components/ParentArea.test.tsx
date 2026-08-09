@@ -14,12 +14,18 @@ const appCss = readFileSync('src/app/app.css', 'utf8');
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
+  getCalls = 0;
   setCalls = 0;
   removeCalls = 0;
+  failLoad = false;
   failSave = false;
   failClear = false;
 
-  getItem(key: string): string | null { return this.values.get(key) ?? null; }
+  getItem(key: string): string | null {
+    this.getCalls += 1;
+    if (this.failLoad) throw new Error('blocked');
+    return this.values.get(key) ?? null;
+  }
   setItem(key: string, value: string): void {
     this.setCalls += 1;
     if (this.failSave) throw new Error('quota');
@@ -56,9 +62,43 @@ function Harness({
 
 function holdGate(milliseconds = 3_000) {
   const gate = screen.getByRole('button', { name: '進入家長專區' });
-  fireEvent.pointerDown(gate, { pointerId: 7, button: 0 });
+  dispatchPointer(gate, 'pointerdown', { pointerId: 7, button: 0 });
   act(() => { vi.advanceTimersByTime(milliseconds); });
   return gate;
+}
+
+function dispatchPointer(
+  target: Element | Window,
+  type: string,
+  properties: Record<string, number> = {},
+) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    button: properties.button,
+    buttons: properties.buttons,
+    clientX: properties.clientX,
+    clientY: properties.clientY,
+  });
+  Object.defineProperty(event, 'pointerId', {
+    configurable: true,
+    value: properties.pointerId ?? 0,
+  });
+  act(() => { target.dispatchEvent(event); });
+}
+
+function mockGateRect(gate: HTMLElement) {
+  return vi.spyOn(gate, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    top: 0,
+    right: 100,
+    bottom: 100,
+    left: 0,
+    width: 100,
+    height: 50,
+    toJSON: () => ({}),
+  } as DOMRect);
 }
 
 function cssBlock(selector: string): string {
@@ -85,10 +125,13 @@ describe('ParentGate', () => {
   });
 
   it.each([
-    ['pointer up', (button: HTMLElement) => fireEvent.pointerUp(button, { pointerId: 7 })],
-    ['pointer cancel', (button: HTMLElement) => fireEvent.pointerCancel(button, { pointerId: 7 })],
-    ['pointer leave', (button: HTMLElement) => fireEvent.pointerLeave(button, { pointerId: 7 })],
-    ['lost pointer capture', (button: HTMLElement) => fireEvent.lostPointerCapture(button, { pointerId: 7 })],
+    ['pointer up', (button: HTMLElement) => dispatchPointer(button, 'pointerup', { pointerId: 7 })],
+    ['pointer cancel', (button: HTMLElement) => dispatchPointer(button, 'pointercancel', { pointerId: 7 })],
+    ['pointer leave', (button: HTMLElement) => {
+      mockGateRect(button);
+      dispatchPointer(button, 'pointerleave', { pointerId: 7, clientX: 101, clientY: 50 });
+    }],
+    ['lost pointer capture', (button: HTMLElement) => dispatchPointer(button, 'lostpointercapture', { pointerId: 7 })],
     ['window blur', () => fireEvent.blur(window)],
   ])('cancels a short hold on %s', (_label, cancel) => {
     vi.useFakeTimers();
@@ -107,12 +150,75 @@ describe('ParentGate', () => {
     render(<Harness />);
     const gate = holdGate(1_500);
 
-    fireEvent.pointerDown(gate, { pointerId: 9, button: 0 });
-    fireEvent.pointerUp(gate, { pointerId: 9 });
+    dispatchPointer(gate, 'pointerdown', { pointerId: 9, button: 0 });
+    dispatchPointer(gate, 'pointerup', { pointerId: 9 });
     act(() => { vi.advanceTimersByTime(1_499); });
     expect(screen.queryByRole('heading', { name: '家長專區' })).not.toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1); });
     expect(screen.getByRole('heading', { name: '家長專區' })).toBeVisible();
+  });
+
+  it('cancels the active hold when its pointer really moves outside the button on window', () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    const gate = screen.getByRole('button', { name: '進入家長專區' });
+    mockGateRect(gate);
+
+    dispatchPointer(gate, 'pointerdown', { pointerId: 7, button: 0, clientX: 50, clientY: 50 });
+    act(() => { vi.advanceTimersByTime(1_500); });
+    dispatchPointer(window, 'pointermove', { pointerId: 7, buttons: 1, clientX: 101, clientY: 50 });
+    act(() => { vi.advanceTimersByTime(5_000); });
+
+    expect(screen.queryByRole('heading', { name: '家長專區' })).not.toBeInTheDocument();
+    expect(screen.getByText('請持續按住 3 秒')).toBeVisible();
+  });
+
+  it('keeps holding for an inside window move and ignores another pointer outside', () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    const gate = screen.getByRole('button', { name: '進入家長專區' });
+    mockGateRect(gate);
+
+    dispatchPointer(gate, 'pointerdown', { pointerId: 7, button: 0, clientX: 50, clientY: 50 });
+    act(() => { vi.advanceTimersByTime(1_500); });
+    expect(screen.getByRole('button', { name: '進入家長專區' })).toBe(gate);
+    expect(gate.getBoundingClientRect().right).toBe(100);
+    expect(screen.getByText(/還有/)).toBeVisible();
+    dispatchPointer(window, 'pointermove', { pointerId: 7, buttons: 1, clientX: 50, clientY: 50 });
+    expect(screen.getByText(/還有/)).toBeVisible();
+    dispatchPointer(window, 'pointermove', { pointerId: 9, buttons: 1, clientX: 500, clientY: 500 });
+    expect(screen.getByText(/還有/)).toBeVisible();
+    dispatchPointer(window, 'pointerup', { pointerId: 9, clientX: 500, clientY: 500 });
+    expect(screen.getByText(/還有/)).toBeVisible();
+    act(() => { vi.advanceTimersByTime(1_500); });
+
+    expect(screen.getByRole('heading', { name: '家長專區' })).toBeVisible();
+  });
+
+  it('cancels on a matching pointerup dispatched outside through window', () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    const gate = screen.getByRole('button', { name: '進入家長專區' });
+    mockGateRect(gate);
+
+    dispatchPointer(gate, 'pointerdown', { pointerId: 7, button: 0, clientX: 50, clientY: 50 });
+    act(() => { vi.advanceTimersByTime(1_000); });
+    dispatchPointer(window, 'pointerup', { pointerId: 7, clientX: 500, clientY: 500 });
+    act(() => { vi.advanceTimersByTime(5_000); });
+
+    expect(screen.queryByRole('heading', { name: '家長專區' })).not.toBeInTheDocument();
+  });
+
+  it('does not capture the pointer so browser drag-out events retain their real target', () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    const gate = screen.getByRole('button', { name: '進入家長專區' });
+    const setPointerCapture = vi.fn();
+    Object.defineProperty(gate, 'setPointerCapture', { configurable: true, value: setPointerCapture });
+
+    dispatchPointer(gate, 'pointerdown', { pointerId: 7, button: 0 });
+
+    expect(setPointerCapture).not.toHaveBeenCalled();
   });
 
   it('normalizes pointer events without an explicit pointerId and still cancels them', () => {
@@ -165,9 +271,8 @@ describe('ParentGate', () => {
     vi.useFakeTimers();
     const onUnlock = vi.fn();
     const view = render(<StrictMode><ParentGate onUnlock={onUnlock} /></StrictMode>);
-    fireEvent.pointerDown(screen.getByRole('button', { name: '進入家長專區' }), {
-      pointerId: 2,
-      button: 0,
+    dispatchPointer(screen.getByRole('button', { name: '進入家長專區' }), 'pointerdown', {
+      pointerId: 2, button: 0,
     });
     act(() => { vi.advanceTimersByTime(2_999); });
     view.unmount();
@@ -270,14 +375,78 @@ describe('parent settings and summaries', () => {
     const recent = screen.getByRole('list', { name: '最近完成的棋局' });
     const items = within(recent).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('黑白棋');
-    expect(items[0]).toHaveTextContent('平手');
+    expect(items[0]).toHaveTextContent('和局');
     expect(items[0]).toHaveTextContent('雙人同機');
-    expect(items[0]).toHaveTextContent('一起練習');
+    expect(items[0]).not.toHaveTextContent('一起練習');
     expect(items[1]).toHaveTextContent('西洋棋');
     expect(items[1]).toHaveTextContent('獲勝');
     expect(items[1]).toHaveTextContent('自由對局');
     expect(screen.getByText('已取得 2 張故事貼紙')).toBeVisible();
     expect(screen.getByText('熊貓竹葉、耐心橡果')).toBeVisible();
+  });
+
+  it('labels local results by first and second player without NPC difficulty while keeping child-view single summaries', () => {
+    vi.useFakeTimers();
+    const data = createDefaultAppData();
+    data.gameSummaries = [
+      {
+        id: 'single', gameId: 'reversi', mode: 'single', activity: { type: 'free' },
+        result: 'win', hints: 0, difficulty: 'expert', completedAt: 100,
+      },
+      {
+        id: 'local-draw', gameId: 'jungle', mode: 'local-two-player', activity: { type: 'free' },
+        result: 'draw', hints: 0, difficulty: 'thinking', completedAt: 200,
+      },
+      {
+        id: 'local-second', gameId: 'xiangqi', mode: 'local-two-player', activity: { type: 'free' },
+        result: 'loss', hints: 0, difficulty: 'expert', completedAt: 300,
+      },
+      {
+        id: 'local-first', gameId: 'chess', mode: 'local-two-player', activity: { type: 'free' },
+        result: 'win', hints: 0, difficulty: 'practice', completedAt: 400,
+      },
+    ];
+    render(<Harness initial={data} />);
+    holdGate();
+
+    const items = within(screen.getByRole('list', { name: '最近完成的棋局' }))
+      .getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('西洋棋・先手獲勝');
+    expect(items[1]).toHaveTextContent('象棋・後手獲勝');
+    expect(items[2]).toHaveTextContent('鬥獸棋・和局');
+    for (const item of items.slice(0, 3)) {
+      expect(item).toHaveTextContent('雙人同機');
+      expect(item).toHaveTextContent('自由對局');
+      expect(item).not.toHaveTextContent(/一起練習|動動腦|小小高手/);
+    }
+    expect(items[3]).toHaveTextContent('黑白棋・獲勝');
+    expect(items[3]).toHaveTextContent('單人');
+    expect(items[3]).toHaveTextContent('小小高手');
+  });
+
+  it('clears a temporary save warning after a successful save and preserves load-recovery warnings', () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage();
+    storage.failSave = true;
+    const app = render(<App storage={storage} />);
+    fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    holdGate();
+    fireEvent.click(screen.getByRole('checkbox', { name: '語音引導' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('目前無法保存');
+
+    storage.failSave = false;
+    fireEvent.click(screen.getByRole('checkbox', { name: '操作音效' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '回森林地圖' }));
+    fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    holdGate();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    app.unmount();
+    render(<Harness warning="corrupt-data" />);
+    holdGate();
+    fireEvent.click(screen.getByRole('checkbox', { name: '語音引導' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('部分保存資料損壞');
   });
 
   it('uses clear empty states when there is no learned concept, completed game, or sticker', () => {
@@ -429,6 +598,45 @@ describe('safe reset and production route', () => {
 
     expect(screen.getByRole('button', { name: '小兔子第一步，第一次在自由對局自己走棋' }))
       .toBeVisible();
+  });
+
+  it('keeps settings, play progress, rewards, restored play, and warnings in one App memory source when all storage access throws', () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage();
+    storage.failLoad = true;
+    storage.failSave = true;
+    render(<App storage={storage} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    holdGate();
+    fireEvent.click(screen.getByRole('checkbox', { name: '落子提示' }));
+    fireEvent.click(screen.getByRole('button', { name: '回森林地圖' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+    fireEvent.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+    fireEvent.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
+    expect(screen.queryByRole('button', { name: '小兔子提示' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+    expect(screen.queryAllByLabelText(/黑棋$|白棋$/)).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: /回森林地圖/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: /我的樹屋/ }));
+    expect(screen.getByRole('button', { name: '小兔子第一步，第一次在自由對局自己走棋' }))
+      .toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '回森林地圖' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    holdGate();
+    expect(screen.getByRole('checkbox', { name: '落子提示' })).not.toBeChecked();
+    expect(screen.getByRole('alert')).toHaveTextContent('目前無法保存');
+    fireEvent.click(screen.getByRole('button', { name: '回森林地圖' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+    fireEvent.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+    fireEvent.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
+    expect(screen.queryAllByLabelText(/黑棋$|白棋$/)).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: '小兔子提示' })).not.toBeInTheDocument();
+    expect(storage.getCalls).toBe(1);
   });
 
   it('returns to a visibly reset production map after the confirmed clear', () => {

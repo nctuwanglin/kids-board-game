@@ -63,6 +63,9 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         storage={appStorage}
         onBack={() => setScreen({ page: 'map' })}
         onChange={setAppData}
+        onStorageAvailable={() => setStorageWarning((current) => (
+          current === 'storage-unavailable' ? undefined : current
+        ))}
         onStorageUnavailable={() => setStorageWarning('storage-unavailable')}
         onReset={(nextData) => {
           setAppData(nextData);
@@ -101,11 +104,6 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         onStorageUnavailable={() => setStorageWarning('storage-unavailable')}
         onDataChange={setAppData}
         onExit={() => {
-          const nextLoad = loadAppData(appStorage);
-          if (storageWarning !== 'storage-unavailable' || nextLoad.warning) {
-            setAppData(nextLoad.data);
-          }
-          if (nextLoad.warning) setStorageWarning(nextLoad.warning);
           setScreen({ page: 'map' });
         }}
       />

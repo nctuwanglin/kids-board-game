@@ -37,11 +37,11 @@ export function CompactXiangqiView({
         className="compact-xiangqi-overview"
         role="img"
       >
-        <span aria-hidden="true" className="compact-xiangqi-river">楚河漢界</span>
+        <span aria-hidden="true" className="compact-xiangqi-river board-readable-content">楚河漢界</span>
         {cells.map((cell) => (
           <span
             aria-hidden="true"
-            className={`compact-xiangqi-overview-cell${cell.pieceClassName?.includes('-first') ? ' is-red' : ''}${cell.pieceClassName?.includes('-second') ? ' is-black' : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}${cell.checkedKing ? ' is-check' : ''}`}
+            className={`compact-xiangqi-overview-cell board-readable-content${cell.pieceClassName?.includes('-first') ? ' is-red' : ''}${cell.pieceClassName?.includes('-second') ? ' is-black' : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}${cell.checkedKing ? ' is-check' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
           >
             {cell.pieceGlyph}
