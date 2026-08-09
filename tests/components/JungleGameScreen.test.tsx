@@ -221,6 +221,48 @@ it('isolates Jungle free, lesson, and Reversi save contexts', () => {
   expect(saved.savedGames['jungle:single:jungle-terrain']).toBeDefined();
 });
 
+it('does not complete terrain progress after an accepted ordinary move', () => {
+  const storage = new MemoryStorage();
+  render(
+    <GameScreen
+      gameId="jungle"
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="jungle-terrain"
+      storage={storage}
+    />,
+  );
+  const cells = screen.getAllByRole('gridcell');
+  fireEvent.click(cells[17]);
+  fireEvent.click(cells[16]);
+
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(saved.progress.jungle?.completedLessons ?? []).not.toContain('jungle-terrain');
+});
+
+it.each([
+  { label: 'rat water entry', from: 21, to: 22 },
+  { label: 'lion river jump', from: 15, to: 43 },
+  { label: 'tiger river jump', from: 47, to: 19 },
+])('completes terrain progress through accepted $label flow', ({ from, to }) => {
+  const storage = new MemoryStorage();
+  render(
+    <GameScreen
+      gameId="jungle"
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="jungle-terrain"
+      storage={storage}
+    />,
+  );
+  const cells = screen.getAllByRole('gridcell');
+  fireEvent.click(cells[from]);
+  fireEvent.click(cells[to]);
+
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(saved.progress.jungle.completedLessons).toContain('jungle-terrain');
+});
+
 it('exposes the phone 48px-target contract for all 63 cells on the 336px-wide Jungle board', () => {
   render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
   const board = screen.getByRole('grid', { name: '鬥獸棋棋盤' });

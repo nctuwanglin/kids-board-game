@@ -1,5 +1,10 @@
-import type { ReversiState } from '../../games/reversi/rules';
-import { createJungleState, jungleRules, type JungleState } from '../../games/jungle/rules';
+import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
+import {
+  createJungleState,
+  jungleRules,
+  type JungleMove,
+  type JungleState,
+} from '../../games/jungle/rules';
 import {
   countReversiDiscs,
   createReversiState,
@@ -20,6 +25,11 @@ export interface ReversiLesson {
   readonly goal: string;
   readonly voiceKey: string;
   readonly successPredicate: (state: ReversiState) => boolean;
+  readonly successMovePredicate?: (
+    beforeState: ReversiState,
+    move: ReversiMove,
+    afterState: ReversiState,
+  ) => boolean;
   readonly nextLessonId?: ReversiLessonId;
 }
 
@@ -44,6 +54,11 @@ export interface JungleLesson {
     readonly cueLabel: string;
   };
   readonly successPredicate: (state: JungleState) => boolean;
+  readonly successMovePredicate?: (
+    beforeState: JungleState,
+    move: JungleMove,
+    afterState: JungleState,
+  ) => boolean;
   readonly nextLessonId?: JungleLessonId;
 }
 
@@ -126,24 +141,22 @@ const jungleMiniState = createJungleState([
 ]);
 const jungleFullState = createJungleState();
 
-function junglePiecePosition(state: JungleState, animal: 'rat' | 'lion' | 'tiger') {
-  for (let row = 0; row < state.pieces.length; row += 1) {
-    for (let col = 0; col < state.pieces[row].length; col += 1) {
-      const piece = state.pieces[row][col];
-      if (piece?.player === 'first' && piece.animal === animal) return { row, col };
-    }
+function completedTerrainMove(
+  beforeState: JungleState,
+  move: JungleMove,
+  afterState: JungleState,
+): boolean {
+  const piece = beforeState.pieces[move.from.row]?.[move.from.col];
+  const movedPiece = afterState.pieces[move.to.row]?.[move.to.col];
+  if (!piece || !movedPiece || movedPiece.animal !== piece.animal || movedPiece.player !== piece.player) {
+    return false;
   }
-  return undefined;
-}
-
-function completedTerrainMove(state: JungleState): boolean {
-  const rat = junglePiecePosition(state, 'rat');
-  if (rat && state.terrain[rat.row][rat.col].kind === 'water') return true;
-  return (['lion', 'tiger'] as const).some((animal) => {
-    const before = junglePiecePosition(jungleTerrainState, animal);
-    const after = junglePiecePosition(state, animal);
-    return before && after && Math.abs(before.row - after.row) + Math.abs(before.col - after.col) > 1;
-  });
+  if (piece.animal === 'rat') {
+    return beforeState.terrain[move.from.row][move.from.col].kind !== 'water'
+      && afterState.terrain[move.to.row][move.to.col].kind === 'water';
+  }
+  const displacement = Math.abs(move.from.row - move.to.row) + Math.abs(move.from.col - move.to.col);
+  return (piece.animal === 'lion' || piece.animal === 'tiger') && displacement > 1;
 }
 
 const jungleLessons: readonly JungleLesson[] = [
@@ -174,7 +187,8 @@ const jungleLessons: readonly JungleLesson[] = [
       pictogram: '≋ △ ⌂',
       cueLabel: '河流陷阱獸穴圖',
     },
-    successPredicate: completedTerrainMove,
+    successPredicate: () => false,
+    successMovePredicate: completedTerrainMove,
     nextLessonId: 'jungle-mini',
   },
   {

@@ -3,6 +3,7 @@ import { getGameRules } from '../../src/core/game/registry';
 import { findNpcMove } from '../../src/core/npc/search';
 import { LESSONS } from '../../src/features/lessons/catalog';
 import { gameAdapterFor } from '../../src/features/play/gameAdapters';
+import { createSession } from '../../src/core/game/session';
 import { evaluateJungle } from '../../src/games/jungle/evaluate';
 import {
   createJungleState,
@@ -223,26 +224,36 @@ describe('Jungle lessons', () => {
     expect(pieces.successPredicate(afterMove)).toBe(true);
   });
 
-  it('completes terrain only for water entry or a river jump, not an ordinary move', () => {
+  it('evaluates only the completed terrain move instead of accumulated displacement', () => {
     const terrain = LESSONS.jungle.find(({ id }) => id === 'jungle-terrain')!;
-    const ordinary = jungleRules.applyMove(terrain.initialState, {
-      from: { row: 2, col: 3 }, to: { row: 2, col: 2 },
-    });
-    const water = jungleRules.applyMove(terrain.initialState, {
+    const firstOrdinaryMove = {
+      from: { row: 2, col: 1 }, to: { row: 2, col: 0 },
+    };
+    const afterFirstOrdinary = jungleRules.applyMove(terrain.initialState, firstOrdinaryMove);
+    const replyMove = { from: { row: 5, col: 6 }, to: { row: 4, col: 6 } };
+    const afterReply = jungleRules.applyMove(afterFirstOrdinary, replyMove);
+    const secondOrdinaryMove = { from: { row: 2, col: 0 }, to: { row: 1, col: 0 } };
+    const afterSecondOrdinary = jungleRules.applyMove(afterReply, secondOrdinaryMove);
+    const waterMove = {
       from: { row: 3, col: 0 }, to: { row: 3, col: 1 },
-    });
-    const jump = jungleRules.applyMove(terrain.initialState, {
+    };
+    const water = jungleRules.applyMove(terrain.initialState, waterMove);
+    const lionJumpMove = {
       from: { row: 2, col: 1 }, to: { row: 6, col: 1 },
-    });
-    const tigerJump = jungleRules.applyMove(terrain.initialState, {
+    };
+    const jump = jungleRules.applyMove(terrain.initialState, lionJumpMove);
+    const tigerJumpMove = {
       from: { row: 6, col: 5 }, to: { row: 2, col: 5 },
-    });
+    };
+    const tigerJump = jungleRules.applyMove(terrain.initialState, tigerJumpMove);
 
+    expect(terrain.successMovePredicate).toBeDefined();
     expect(terrain.successPredicate(terrain.initialState)).toBe(false);
-    expect(terrain.successPredicate(ordinary)).toBe(false);
-    expect(terrain.successPredicate(water)).toBe(true);
-    expect(terrain.successPredicate(jump)).toBe(true);
-    expect(terrain.successPredicate(tigerJump)).toBe(true);
+    expect(terrain.successMovePredicate!(terrain.initialState, firstOrdinaryMove, afterFirstOrdinary)).toBe(false);
+    expect(terrain.successMovePredicate!(afterReply, secondOrdinaryMove, afterSecondOrdinary)).toBe(false);
+    expect(terrain.successMovePredicate!(terrain.initialState, waterMove, water)).toBe(true);
+    expect(terrain.successMovePredicate!(terrain.initialState, lionJumpMove, jump)).toBe(true);
+    expect(terrain.successMovePredicate!(terrain.initialState, tigerJumpMove, tigerJump)).toBe(true);
   });
 
   it('uses only rat, elephant, lion and tiger in mini while keeping the official terrain', () => {
@@ -262,5 +273,17 @@ describe('runtime game adapter boundary', () => {
       .toThrow('Invalid jungle adapter state');
     expect(() => adapter.rules.applyMove(jungleRules.initialState(), { row: 2, col: 3 }))
       .toThrow('Invalid jungle adapter move');
+  });
+
+  it('guards evaluator, dimensions, lesson checks, and cell view-model generation', () => {
+    const adapter = gameAdapterFor('jungle');
+    const wrongState = reversiRules.initialState();
+    const wrongSession = createSession(reversiRules, 'single');
+
+    expect(() => adapter.evaluate(wrongState, 'first')).toThrow('Invalid jungle adapter state');
+    expect(() => adapter.rows(wrongState)).toThrow('Invalid jungle adapter state');
+    expect(() => adapter.cols(wrongState)).toThrow('Invalid jungle adapter state');
+    expect(() => adapter.stateFitsLesson(wrongState)).toThrow('Invalid jungle adapter state');
+    expect(() => adapter.cells(wrongSession, true)).toThrow('Invalid jungle adapter state');
   });
 });

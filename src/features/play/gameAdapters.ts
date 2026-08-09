@@ -21,6 +21,11 @@ export interface PlayLesson {
   readonly goal: string;
   readonly voiceKey: string;
   readonly successPredicate: (state: unknown) => boolean;
+  readonly successMovePredicate?: (
+    beforeState: unknown,
+    move: unknown,
+    afterState: unknown,
+  ) => boolean;
 }
 
 export interface GameAdapter {
@@ -77,15 +82,22 @@ function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
   }
 }
 
-function eraseRules<S, M>(
+function makeStateRequirement<S, M>(
   id: 'reversi' | 'jungle',
   rules: GameRules<S, M>,
-  isMove: (value: unknown) => value is M,
-): GameRules<unknown, unknown> {
-  const requireState = (state: unknown): S => {
+): (state: unknown) => S {
+  return (state) => {
     if (!stateGuard(rules, state)) throw new Error(`Invalid ${id} adapter state`);
     return state;
   };
+}
+
+function eraseRules<S, M>(
+  id: 'reversi' | 'jungle',
+  rules: GameRules<S, M>,
+  requireState: (state: unknown) => S,
+  isMove: (value: unknown) => value is M,
+): GameRules<unknown, unknown> {
   const requireMove = (move: unknown): M => {
     if (!isMove(move)) throw new Error(`Invalid ${id} adapter move`);
     return move;
@@ -108,11 +120,14 @@ function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: str
   return lessons as unknown as readonly PlayLesson[];
 }
 
+const requireReversiState = makeStateRequirement('reversi', reversiRules);
+const requireJungleState = makeStateRequirement('jungle', jungleRules);
+
 function reversiCells(
   session: GameSession<unknown, unknown>,
   showLegalMoves: boolean,
 ): readonly BoardCellViewModel[] {
-  const state = session.state as ReversiState;
+  const state = requireReversiState(session.state);
   const legalMoves = showLegalMoves ? reversiRules.legalMoves(state) : [];
   return state.board.flatMap((row, rowIndex) => [...row].map((cell, colIndex) => ({
     position: { row: rowIndex, col: colIndex },
@@ -126,7 +141,7 @@ function jungleCells(
   session: GameSession<unknown, unknown>,
   showLegalMoves: boolean,
 ): readonly BoardCellViewModel[] {
-  const state = session.state as JungleState;
+  const state = requireJungleState(session.state);
   const legal = showLegalMoves && session.selected
     ? jungleRules.legalMoves(state).filter((move) => (
       move.from.row === session.selected?.row && move.from.col === session.selected.col
@@ -162,14 +177,16 @@ function jungleCells(
 
 const reversiAdapter: GameAdapter = {
   id: 'reversi',
-  rules: eraseRules<ReversiState, ReversiMove>('reversi', reversiRules, isPosition),
+  rules: eraseRules<ReversiState, ReversiMove>(
+    'reversi', reversiRules, requireReversiState, isPosition,
+  ),
   lessons: asLessons<ReversiState>(LESSONS.reversi as readonly ReversiLesson[]),
-  evaluate: evaluateReversi as (state: unknown, perspective: Player) => number,
+  evaluate: (state, perspective) => evaluateReversi(requireReversiState(state), perspective),
   title: '黑白竹谷棋局',
   boardLabel: '黑白棋棋盤',
   boardClassName: 'reversi-board',
-  rows: (state) => (state as ReversiState).board.length,
-  cols: (state) => (state as ReversiState).board.length,
+  rows: (state) => requireReversiState(state).board.length,
+  cols: (state) => requireReversiState(state).board.length,
   requiresSelection: false,
   freeMessage: '把棋放到珊瑚色的小果子上。',
   legalMessage: '試著把這顆棋放到亮亮的格子',
@@ -184,8 +201,8 @@ const reversiAdapter: GameAdapter = {
   },
   turnLabel: (player) => player === 'first' ? '黑棋輪到你' : '白棋輪到你',
   stateFitsLesson: (state, lesson) => {
-    const size = (state as ReversiState).board.length;
-    return !lesson || size === (lesson.initialState as ReversiState).board.length;
+    const size = requireReversiState(state).board.length;
+    return !lesson || size === requireReversiState(lesson.initialState).board.length;
   },
   cells: reversiCells,
   moveAt: (_state, _selected, position) => position,
@@ -193,16 +210,19 @@ const reversiAdapter: GameAdapter = {
 
 const jungleAdapter: GameAdapter = {
   id: 'jungle',
-  rules: eraseRules<JungleState, JungleMove>('jungle', jungleRules, (move): move is JungleMove => (
-    isRecord(move) && isPosition(move.from) && isPosition(move.to)
-  )),
+  rules: eraseRules<JungleState, JungleMove>(
+    'jungle',
+    jungleRules,
+    requireJungleState,
+    (move): move is JungleMove => isRecord(move) && isPosition(move.from) && isPosition(move.to),
+  ),
   lessons: asLessons<JungleState>(LESSONS.jungle as readonly JungleLesson[]),
-  evaluate: evaluateJungle as (state: unknown, perspective: Player) => number,
+  evaluate: (state, perspective) => evaluateJungle(requireJungleState(state), perspective),
   title: '勇者草原棋局',
   boardLabel: '鬥獸棋棋盤',
   boardClassName: 'jungle-board',
-  rows: () => JUNGLE_ROWS,
-  cols: () => JUNGLE_COLS,
+  rows: (state) => { requireJungleState(state); return JUNGLE_ROWS; },
+  cols: (state) => { requireJungleState(state); return JUNGLE_COLS; },
   requiresSelection: true,
   freeMessage: '先選一隻綠方動物，再走到亮亮的格子。',
   legalMessage: '亮亮的格子都可以走，河流、陷阱和獸穴都有記號。',
@@ -216,8 +236,11 @@ const jungleAdapter: GameAdapter = {
     'lesson.jungle.full': '走進對面的獸穴，或吃完對手的動物。',
   },
   turnLabel: (player) => player === 'first' ? '綠方輪到你' : '金方輪到你',
-  stateFitsLesson: (state) => (state as JungleState).pieces.length === JUNGLE_ROWS
-    && (state as JungleState).pieces.every((row) => row.length === JUNGLE_COLS),
+  stateFitsLesson: (state) => {
+    const candidate = requireJungleState(state);
+    return candidate.pieces.length === JUNGLE_ROWS
+      && candidate.pieces.every((row) => row.length === JUNGLE_COLS);
+  },
   cells: jungleCells,
   moveAt: (_state, selected, position) => selected ? { from: selected, to: position } : undefined,
 };

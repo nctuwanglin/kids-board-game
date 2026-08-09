@@ -42,7 +42,24 @@ function lessonFor(adapter: GameAdapter, lessonId?: GameLessonId): PlayLesson | 
   return lessonId ? adapter.lessons.find(({ id }) => id === lessonId) : undefined;
 }
 
-function lessonSucceeded(lesson: PlayLesson, state: unknown): boolean {
+interface CompletedMove {
+  readonly beforeState: unknown;
+  readonly move: unknown;
+  readonly afterState: unknown;
+}
+
+function lessonSucceeded(
+  lesson: PlayLesson,
+  state: unknown,
+  completedMove?: CompletedMove,
+): boolean {
+  if (lesson.successMovePredicate) {
+    return completedMove !== undefined && lesson.successMovePredicate(
+      completedMove.beforeState,
+      completedMove.move,
+      completedMove.afterState,
+    );
+  }
   return lesson.successPredicate(state);
 }
 
@@ -100,9 +117,10 @@ function persistSession(
   mode: GameMode,
   lesson: PlayLesson | undefined,
   lessonId: GameLessonId | undefined,
+  completedMove?: CompletedMove,
 ): SaveResult {
   const data = loadAppData(storage).data;
-  if (lesson && lessonSucceeded(lesson, session.state)) {
+  if (lesson && lessonSucceeded(lesson, session.state, completedMove)) {
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
     data.progress[adapter.id] = {
       ...progress,
@@ -157,8 +175,10 @@ export function GameScreen({
     return () => window.removeEventListener('resize', updateWidth);
   }, [gameId]);
 
-  const save = (nextSession: GameSession<unknown, unknown>) => {
-    const result = persistSession(adapter, storage, nextSession, mode, lesson, initialLesson);
+  const save = (nextSession: GameSession<unknown, unknown>, completedMove?: CompletedMove) => {
+    const result = persistSession(
+      adapter, storage, nextSession, mode, lesson, initialLesson, completedMove,
+    );
     if (!result.ok) setMessage(result.message);
   };
 
@@ -178,10 +198,15 @@ export function GameScreen({
         });
         const result = playMove(session, npcMove);
         if (result.accepted) {
+          const completedMove = {
+            beforeState: session.state,
+            move: npcMove,
+            afterState: result.session.state,
+          };
           setSession(result.session);
           setShowLegalMoves(!lesson);
           setMessage('森林夥伴下好囉，換你試試看。');
-          save(result.session);
+          save(result.session, completedMove);
         }
       } catch {
         setMessage('森林夥伴想了一下，請你再試一個亮亮的格子。');
@@ -218,6 +243,11 @@ export function GameScreen({
       return;
     }
     setShakeMarker(0);
+    const completedMove = {
+      beforeState: session.state,
+      move,
+      afterState: result.session.state,
+    };
     setSession(result.session);
     if (mode === 'local-two-player' && result.session.result.status === 'playing') {
       setShowHandoff(true);
@@ -225,10 +255,10 @@ export function GameScreen({
       setShowHandoff(false);
     }
     setShowLegalMoves(!lesson);
-    setMessage(lesson && lessonSucceeded(lesson, result.session.state)
+    setMessage(lesson && lessonSucceeded(lesson, result.session.state, completedMove)
       ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
       : '換另一位小棋手囉。');
-    save(result.session);
+    save(result.session, completedMove);
   };
 
   const handleUndo = () => {
