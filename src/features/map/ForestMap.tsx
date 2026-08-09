@@ -1,8 +1,11 @@
 import { GAME_CATALOG } from '../../app/gameCatalog';
 import type { GameId } from '../../core/game/types';
+import { createDefaultAppData, type AppDataV1 } from '../../core/storage/schema';
+import { getCompletedLessons } from '../lessons/progress';
 
 type ForestMapProps = {
   onSelect: (gameId: GameId) => void;
+  data?: AppDataV1;
 };
 
 function KingdomSignature({ gameId }: { gameId: GameId }) {
@@ -28,7 +31,7 @@ function KingdomSignature({ gameId }: { gameId: GameId }) {
   }
 }
 
-export function ForestMap({ onSelect }: ForestMapProps) {
+export function ForestMap({ onSelect, data = createDefaultAppData() }: ForestMapProps) {
   return (
     <main className="forest-map" aria-label="琪琪森林地圖">
       <header className="map-header">
@@ -41,21 +44,37 @@ export function ForestMap({ onSelect }: ForestMapProps) {
       </header>
 
       <section className="kingdom-grid" aria-label="五個棋盤王國">
-        {GAME_CATALOG.map((game) => (
-          <button
-            className="kingdom-card"
-            key={game.id}
-            type="button"
-            onClick={() => onSelect(game.id)}
-          >
-            <span aria-hidden="true" className="kingdom-icon">{game.icon}</span>
-            <span className="kingdom-content">
-              <KingdomSignature gameId={game.id} />
-              <span className="kingdom-name">{game.name}</span>
-              <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
-            </span>
-          </button>
-        ))}
+        {GAME_CATALOG.map((game) => {
+          const completedMilestones = Math.min(3, getCompletedLessons(data, game.id).length);
+          return (
+            <button
+              className="kingdom-card"
+              key={game.id}
+              type="button"
+              onClick={() => onSelect(game.id)}
+            >
+              <span aria-hidden="true" className="kingdom-icon">{game.icon}</span>
+              <span className="kingdom-content">
+                <KingdomSignature gameId={game.id} />
+                <span className="kingdom-name">{game.name}</span>
+                <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
+                <span
+                  aria-label={`${game.gameName}課程進度，完成 ${completedMilestones}／3`}
+                  className="kingdom-progress"
+                  role="img"
+                >
+                  {Array.from({ length: 3 }, (_, index) => (
+                    <span
+                      aria-hidden="true"
+                      className={`progress-dot${index < completedMilestones ? ' progress-dot--done' : ''}`}
+                      key={index}
+                    />
+                  ))}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </section>
 
       <nav className="bottom-nav" aria-label="主要導覽">

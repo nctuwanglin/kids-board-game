@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 // @ts-expect-error Vitest provides Node APIs while the application tsconfig omits Node globals.
 import { readFileSync } from 'node:fs';
 import { App } from '../../src/app/App';
-import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
+import { loadAppData, saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { createDefaultAppData } from '../../src/core/storage/schema';
 import { GameScreen } from '../../src/features/play/GameScreen';
 import {
@@ -71,30 +71,32 @@ it('opens mode selection for the Reversi kingdom', async () => {
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
 });
 
-it('offers three named NPC levels and starts 8×8 free play', async () => {
+it('shows the automatic recommendation and starts 8×8 free play', async () => {
   const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
 
-  expect(screen.getByRole('button', { name: /一起練習/ })).toBeVisible();
+  expect(screen.getByRole('heading', { name: '小兔子幫你選好了' })).toBeVisible();
+  expect(screen.getByText('這是剛剛好的挑戰，下一局才會調整。')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /一起練習/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /動動腦/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /小小高手/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /小小高手/ })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole('button', { name: /一起練習/ }));
+  await user.click(screen.getByRole('button', { name: /動動腦/ }));
   await user.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
   expect(screen.getByRole('heading', { name: '黑白竹谷棋局' })).toBeVisible();
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(64);
 });
 
-it('starts the 4×4 movement lesson through the production App flow', async () => {
+it('starts the first 4×4 lesson through the production App flow', async () => {
   const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
-  await user.click(screen.getByRole('button', { name: /4×4 移動小教室/ }));
+  await user.click(screen.getByRole('button', { name: /黑白棋子認識站/ }));
 
   expect(screen.getByRole('button', { name: /白棋/ })).toBeVisible();
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
@@ -113,7 +115,7 @@ it('reinitializes the production GameScreen when switching from free play to les
 
   fireEvent.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   fireEvent.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
-  fireEvent.click(screen.getByRole('button', { name: /4×4 移動小教室/ }));
+  fireEvent.click(screen.getByRole('button', { name: /黑白棋子認識站/ }));
 
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
   expect(discCounts()).toEqual({ black: 2, white: 2 });
@@ -132,15 +134,15 @@ it('opens production Xiangqi modes instead of falling back to Reversi or an arri
   expect(screen.queryByRole('grid', { name: '黑白棋棋盤' })).not.toBeInTheDocument();
 });
 
-it('shows visible labeled picture cues for difficulty and game tools', async () => {
+it('shows a visible labeled picture cue for the recommended difficulty and game tools', async () => {
   const user = userEvent.setup();
   const app = render(<App storage={new MemoryStorage()} />);
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
 
-  expect(screen.getByRole('img', { name: '練習樹苗' })).toBeVisible();
   expect(screen.getByRole('img', { name: '思考松果' })).toBeVisible();
-  expect(screen.getByRole('img', { name: '高手山峰' })).toBeVisible();
+  expect(screen.queryByRole('img', { name: '練習樹苗' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: '高手山峰' })).not.toBeInTheDocument();
 
   app.unmount();
   render(<GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
@@ -149,8 +151,66 @@ it('shows visible labeled picture cues for difficulty and game tools', async () 
   expect(screen.getByRole('img', { name: '暫停樹樁' })).toBeVisible();
 });
 
+it('shows the fixed parent difficulty instead of applying an automatic recommendation', async () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.settings.npcDifficulty = 'practice';
+  data.autoDifficulty.reversi = { level: 'expert' };
+  saveAppData(storage, data);
+  const user = userEvent.setup();
+  render(<App storage={storage} />);
+
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
+
+  expect(screen.getByRole('heading', { name: '家長已選好難度' })).toBeVisible();
+  expect(screen.getByText('每一局都用一起練習。')).toBeVisible();
+  expect(screen.getByRole('button', { name: /一起練習/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /小小高手/ })).not.toBeInTheDocument();
+});
+
+it('disables locked lessons, keeps free play open, and shows the next pictorial step', async () => {
+  const user = userEvent.setup();
+  render(<App storage={new MemoryStorage()} />);
+
+  await user.click(screen.getByRole('button', { name: /城堡山谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+
+  expect(screen.getByRole('button', { name: /城堡棋子認識站/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: /三種走法小教室/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /守護國王迷你局/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /8×8 完整對局/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /8×8 自由對局/ })).toBeEnabled();
+  expect(screen.getByRole('img', { name: '下一堂課路標' })).toBeVisible();
+  expect(screen.getByText('先完成「城堡棋子認識站」，下一堂課就會亮起來。')).toBeVisible();
+});
+
+it('updates the next unlocked lesson immediately after lesson success without a terminal summary', async () => {
+  const storage = new MemoryStorage();
+  const user = userEvent.setup();
+  render(<App storage={storage} />);
+
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  await user.click(screen.getByRole('button', { name: /黑白棋子認識站/ }));
+  await user.click(screen.getByRole('button', { name: /白棋/ }));
+  await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
+
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons).toEqual(['reversi-pieces']);
+  expect(loadAppData(storage).data.gameSummaries).toEqual([]);
+
+  await user.click(screen.getByRole('button', { name: /回森林地圖/ }));
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+
+  expect(screen.getByRole('button', { name: /4×4 移動小教室/ })).toBeEnabled();
+});
+
 it('starts a movement lesson, highlights legal cells, saves and undoes', async () => {
   const storage = new MemoryStorage();
+  const progress = createDefaultAppData();
+  progress.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 0 };
+  saveAppData(storage, progress);
   const user = userEvent.setup();
   const props = {
     mode: 'local-two-player' as const,
@@ -171,6 +231,106 @@ it('starts a movement lesson, highlights legal cells, saves and undoes', async (
 
   await user.click(screen.getByRole('button', { name: '悔棋' }));
   expect(screen.getByText('試著把這顆棋放到亮亮的格子')).toBeVisible();
+});
+
+it('persists one complete summary for a terminal session and never appends it again on reload', async () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.gameSummaries = [
+    {
+      id: 'old-1', gameId: 'reversi', mode: 'single', activity: { type: 'free' },
+      result: 'win', hints: 0, difficulty: 'thinking', completedAt: 100,
+    },
+    {
+      id: 'old-2', gameId: 'reversi', mode: 'single', activity: { type: 'free' },
+      result: 'win', hints: 1, difficulty: 'thinking', completedAt: 200,
+    },
+  ];
+  data.savedGames['reversi:single:free'] = {
+    mode: 'single',
+    lessonId: null,
+    state: reversiRules.serialize(reversiStateFromRows([
+      'BBBB', 'BBBB', 'BBBB', 'BBBB',
+    ], 'first')),
+    history: [],
+    sessionId: 'terminal-session',
+    difficulty: 'practice',
+    hintCount: 2,
+  };
+  saveAppData(storage, data);
+
+  const first = render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="expert"
+      now={() => 300}
+      storage={storage}
+    />,
+  );
+
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(3));
+  const saved = loadAppData(storage).data;
+  expect(saved.gameSummaries[2]).toMatchObject({
+    gameId: 'reversi',
+    mode: 'single',
+    activity: { type: 'free' },
+    result: 'win',
+    hints: 2,
+    difficulty: 'practice',
+    completedAt: 300,
+  });
+  expect(saved.gameSummaries[2]?.id).toContain('terminal-session');
+  expect(saved.autoDifficulty.reversi?.level).toBe('expert');
+
+  first.unmount();
+  render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="expert"
+      now={() => 999}
+      storage={storage}
+    />,
+  );
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(3));
+  expect(loadAppData(storage).data.gameSummaries[2]?.completedAt).toBe(300);
+});
+
+it('keeps the saved opening difficulty for an in-progress reloaded session', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['reversi:single:free'] = {
+    mode: 'single',
+    lessonId: null,
+    state: reversiRules.serialize(reversiRules.initialState()),
+    history: [],
+    sessionId: 'in-progress-session',
+    difficulty: 'practice',
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+
+  render(<GameScreen mode="single" npcDifficulty="expert" storage={storage} />);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+
+  const saved = loadAppData(storage).data.savedGames['reversi:single:free'] as Record<string, unknown>;
+  expect(saved.difficulty).toBe('practice');
+});
+
+it('does not record an abandoned game when the child exits before terminal', async () => {
+  const storage = new MemoryStorage();
+  const user = userEvent.setup();
+  render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="thinking"
+      storage={storage}
+    />,
+  );
+
+  await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  await user.click(screen.getByRole('button', { name: /回森林地圖/ }));
+
+  expect(loadAppData(storage).data.gameSummaries).toEqual([]);
 });
 
 it('keeps the board unchanged and gives polite feedback for an illegal cell', async () => {

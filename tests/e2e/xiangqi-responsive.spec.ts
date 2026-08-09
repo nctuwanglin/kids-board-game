@@ -35,7 +35,12 @@ async function seedXiangqi(
         npcDifficulty: 'auto', voice: true, sound: true, moveHints: true,
         restReminderMinutes: 15, rotateTwoPlayerBoard: false,
       },
-      progress: {},
+      progress: {
+        xiangqi: {
+          completedLessons: ['xiangqi-pieces', 'xiangqi-moves', 'xiangqi-mini'],
+          hintCount: 0,
+        },
+      },
       savedGames: {
         'xiangqi:local-two-player:xiangqi-full': {
           mode: 'local-two-player',
@@ -50,6 +55,22 @@ async function seedXiangqi(
 }
 
 async function openXiangqi(page: Page): Promise<void> {
+  await page.addInitScript(({ key }) => {
+    const existing = localStorage.getItem(key);
+    const data = existing ? JSON.parse(existing) : {
+      version: 1,
+      child: { nickname: '', avatar: 'rabbit' },
+      settings: {
+        npcDifficulty: 'auto', voice: true, sound: true, moveHints: true,
+        restReminderMinutes: 15, rotateTwoPlayerBoard: false,
+      },
+      progress: {}, savedGames: {}, rewards: { unlocked: [], placements: {} },
+    };
+    data.progress.xiangqi = {
+      completedLessons: ['xiangqi-pieces', 'xiangqi-moves', 'xiangqi-mini'], hintCount: 0,
+    };
+    localStorage.setItem(key, JSON.stringify(data));
+  }, { key: STORAGE_KEY });
   await page.goto('/');
   await page.getByRole('button', { name: /將軍竹林/ }).click();
   await page.getByRole('button', { name: '兩個人輪流玩' }).click();

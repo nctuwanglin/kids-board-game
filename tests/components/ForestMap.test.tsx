@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createDefaultAppData } from '../../src/core/storage/schema';
+import { completeLesson } from '../../src/features/lessons/progress';
 import { ForestMap } from '../../src/features/map/ForestMap';
 
 it('shows all five open kingdoms and the rabbit profile', () => {
@@ -39,4 +41,19 @@ it('selects the matching game when every kingdom card is clicked', async () => {
   expect(onSelect).toHaveBeenNthCalledWith(3, 'checkers');
   expect(onSelect).toHaveBeenNthCalledWith(4, 'jungle');
   expect(onSelect).toHaveBeenNthCalledWith(5, 'reversi');
+});
+
+it('shows exactly three accessible guided-milestone dots without locking any kingdom', () => {
+  const data = completeLesson(createDefaultAppData(), 'xiangqi-pieces');
+  const { container } = render(<ForestMap data={data} onSelect={() => undefined} />);
+
+  for (const gameName of ['象棋', '西洋棋', '跳棋', '鬥獸棋', '黑白棋']) {
+    const kingdom = screen.getByRole('button', { name: new RegExp(gameName) });
+    expect(kingdom).toBeEnabled();
+    expect(kingdom).not.toHaveAttribute('aria-disabled', 'true');
+    expect(kingdom.querySelectorAll('.progress-dot')).toHaveLength(3);
+    expect(kingdom.querySelector('[aria-label*="課程進度"]')).toBeInTheDocument();
+  }
+  expect(container.querySelectorAll('.progress-dot')).toHaveLength(15);
+  expect(screen.getByLabelText('象棋課程進度，完成 1／3')).toBeVisible();
 });

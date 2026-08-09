@@ -39,6 +39,16 @@ function savedGame(
   };
 }
 
+function unlockChessLesson(storage: MemoryStorage, lessonId: ChessLessonId): void {
+  const data = createDefaultAppData();
+  const lessonIndex = LESSONS.chess.findIndex(({ id }) => id === lessonId);
+  data.progress.chess = {
+    completedLessons: LESSONS.chess.slice(0, lessonIndex).map(({ id }) => id),
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+}
+
 function loadSaved(storage: MemoryStorage, key: string): ChessState {
   const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
   return chessRules.deserialize(saved.savedGames[key].state);
@@ -80,6 +90,7 @@ it('opens 城堡山谷 modes and all four catalog-driven pictorial stages', asyn
 it.each(CHESS_ACTIVITIES)('routes $id into its lesson and isolated save slot', async ({ id, title }) => {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+  unlockChessLesson(storage, id);
   render(<App storage={storage} />);
   await user.click(screen.getByRole('button', { name: /城堡山谷/ }));
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));

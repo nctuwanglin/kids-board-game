@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import type { GameId, GameMode } from '../core/game/types';
 import type { NpcDifficulty } from '../core/npc/search';
-import type { StorageAdapter } from '../core/storage/store';
+import {
+  defaultStorageAdapter,
+  loadAppData,
+  type StorageAdapter,
+} from '../core/storage/store';
 import { GAME_CATALOG } from './gameCatalog';
 import { ForestMap } from '../features/map/ForestMap';
 import { GameScreen } from '../features/play/GameScreen';
@@ -22,9 +26,16 @@ type Screen =
 
 export function App({ storage }: { storage?: StorageAdapter } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
+  const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
+  const appData = loadAppData(appStorage).data;
 
   if (screen.page === 'map') {
-    return <ForestMap onSelect={(gameId) => setScreen({ page: 'mode', gameId })} />;
+    return (
+      <ForestMap
+        data={appData}
+        onSelect={(gameId) => setScreen({ page: 'mode', gameId })}
+      />
+    );
   }
 
   if (screen.page === 'play') {
@@ -35,7 +46,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         mode={screen.mode}
         npcDifficulty={screen.difficulty}
         initialLesson={screen.lessonId}
-        storage={storage}
+        storage={appStorage}
         onExit={() => setScreen({ page: 'map' })}
       />
     );
@@ -69,6 +80,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   };
   return (
     <ModePicker
+      data={appData}
       gameId={screen.gameId}
       gameName={screen.gameId === 'reversi' ? '黑白棋'
         : screen.gameId === 'jungle' ? '鬥獸棋'

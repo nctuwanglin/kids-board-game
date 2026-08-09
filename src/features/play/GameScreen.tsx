@@ -7,9 +7,22 @@ import {
   type GameSession,
 } from '../../core/game/session';
 import type { GameMode, Position } from '../../core/game/types';
+import {
+  appendGameSummary,
+  applyDifficultyRecommendation,
+  currentDifficulty,
+} from '../../core/npc/difficulty';
 import { findNpcMove, type NpcDifficulty } from '../../core/npc/search';
-import { loadAppData, saveAppData, type SaveResult, type StorageAdapter } from '../../core/storage/store';
+import type { AppDataV1, GameSummary } from '../../core/storage/schema';
+import {
+  defaultStorageAdapter,
+  loadAppData,
+  saveAppData,
+  type SaveResult,
+  type StorageAdapter,
+} from '../../core/storage/store';
 import type { GameLessonId } from '../lessons/catalog';
+import { completeLesson } from '../lessons/progress';
 import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
@@ -29,22 +42,17 @@ export interface GameScreenProps {
   initialLesson?: GameLessonId;
   storage?: StorageAdapter;
   onExit?: () => void;
+  now?: () => number;
 }
 
-const volatileValues = new Map<string, string>();
-const volatileStorage: StorageAdapter = {
-  getItem: (key) => volatileValues.get(key) ?? null,
-  setItem: (key, value) => volatileValues.set(key, value),
-  removeItem: (key) => volatileValues.delete(key),
-};
+let fallbackSessionSequence = 0;
 
-function browserStorage(): StorageAdapter {
-  if (typeof window === 'undefined' || window.location.protocol === 'about:') return volatileStorage;
-  try {
-    return window.localStorage;
-  } catch {
-    return volatileStorage;
+function createSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
   }
+  fallbackSessionSequence += 1;
+  return `session-${Date.now()}-${fallbackSessionSequence}`;
 }
 
 function lessonFor(adapter: GameAdapter, lessonId?: GameLessonId): PlayLesson | undefined {
@@ -66,6 +74,9 @@ interface PendingPromotion {
 interface RestoredGame {
   readonly session: GameSession<unknown, unknown>;
   readonly pendingPromotion: PendingPromotion | null;
+  readonly sessionId: string;
+  readonly difficulty: NpcDifficulty;
+  readonly hintCount: number;
 }
 
 const PROMOTION_CHOICES: readonly {
@@ -154,10 +165,17 @@ function restoreGame(
   mode: GameMode,
   lessonId: GameLessonId | undefined,
   storage: StorageAdapter,
+  openingDifficulty: NpcDifficulty,
 ): RestoredGame {
   const fallback = makeSession(adapter, mode, lessonId);
   const saved = loadAppData(storage).data.savedGames[savedGameKey(adapter, mode, lessonId)];
-  const fallbackGame = { session: fallback, pendingPromotion: null };
+  const fallbackGame = {
+    session: fallback,
+    pendingPromotion: null,
+    sessionId: createSessionId(),
+    difficulty: openingDifficulty,
+    hintCount: 0,
+  };
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return fallbackGame;
   const entry = saved as Record<string, unknown>;
   if (entry.mode !== mode || entry.lessonId !== (lessonId ?? null) || !Array.isArray(entry.history)) {
@@ -180,10 +198,29 @@ function restoreGame(
       result: adapter.rules.result(state),
       selected: pendingPromotion ? squareToPosition(pendingPromotion.from) : null,
     };
-    return { session, pendingPromotion };
+    return {
+      session,
+      pendingPromotion,
+      sessionId: typeof entry.sessionId === 'string' ? entry.sessionId : createSessionId(),
+      difficulty: isNpcDifficulty(entry.difficulty) ? entry.difficulty : openingDifficulty,
+      hintCount: isHintCount(entry.hintCount) ? entry.hintCount : 0,
+    };
   } catch {
     return fallbackGame;
   }
+}
+
+function isNpcDifficulty(value: unknown): value is NpcDifficulty {
+  return value === 'practice' || value === 'thinking' || value === 'expert';
+}
+
+function isHintCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function summaryResult(session: GameSession<unknown, unknown>): GameSummary['result'] {
+  if (session.result.status === 'draw') return 'draw';
+  return session.result.winner === SINGLE_HUMAN_PLAYER ? 'win' : 'loss';
 }
 
 function persistSession(
@@ -193,28 +230,50 @@ function persistSession(
   mode: GameMode,
   lesson: PlayLesson | undefined,
   lessonId: GameLessonId | undefined,
+  sessionId: string,
+  difficulty: NpcDifficulty,
+  hintCount: number,
+  completedAt: number,
   completedMove?: CompletedMove,
   pendingPromotion?: PendingPromotion | null,
+  sourceData?: AppDataV1,
 ): SaveResult {
-  const data = loadAppData(storage).data;
+  let data = sourceData ?? loadAppData(storage).data;
   if (lesson && lessonSucceeded(lesson, session.state, completedMove)) {
-    const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
-    data.progress[adapter.id] = {
-      ...progress,
-      completedLessons: progress.completedLessons.includes(lesson.id)
-        ? progress.completedLessons
-        : [...progress.completedLessons, lesson.id],
-    };
+    data = completeLesson(data, lesson.id);
   }
-  data.savedGames[savedGameKey(adapter, mode, lessonId)] = {
-    mode,
-    lessonId: lessonId ?? null,
-    state: adapter.rules.serialize(session.state),
-    history: session.history.map((state) => adapter.rules.serialize(state)),
-    ...(adapter.id === 'chess' && pendingPromotion
-      ? { pendingPromotion: { from: pendingPromotion.from, to: pendingPromotion.to } }
-      : {}),
+  data = {
+    ...data,
+    savedGames: {
+      ...data.savedGames,
+      [savedGameKey(adapter, mode, lessonId)]: {
+        mode,
+        lessonId: lessonId ?? null,
+        sessionId,
+        difficulty,
+        hintCount,
+        state: adapter.rules.serialize(session.state),
+        history: session.history.map((state) => adapter.rules.serialize(state)),
+        ...(adapter.id === 'chess' && pendingPromotion
+          ? { pendingPromotion: { from: pendingPromotion.from, to: pendingPromotion.to } }
+          : {}),
+      },
+    },
   };
+  if (session.result.status !== 'playing') {
+    const summary: GameSummary = {
+      id: `game-summary:${sessionId}`,
+      gameId: adapter.id,
+      mode,
+      activity: lessonId ? { type: 'lesson', lessonId } : { type: 'free' },
+      result: summaryResult(session),
+      hints: hintCount,
+      difficulty,
+      completedAt,
+    };
+    data = appendGameSummary(data, summary);
+    data = applyDifficultyRecommendation(data, adapter.id, summary.id);
+  }
   return saveAppData(storage, data);
 }
 
@@ -223,13 +282,19 @@ export function GameScreen({
   mode,
   npcDifficulty,
   initialLesson,
-  storage = browserStorage(),
+  storage = defaultStorageAdapter(),
   onExit,
+  now = Date.now,
 }: GameScreenProps) {
   const adapter = gameAdapterFor(gameId);
   const lesson = lessonFor(adapter, initialLesson);
-  const [restoredGame] = useState(() => restoreGame(adapter, mode, initialLesson, storage));
+  const [restoredGame] = useState(() => restoreGame(
+    adapter, mode, initialLesson, storage, npcDifficulty,
+  ));
   const [session, setSession] = useState(restoredGame.session);
+  const [sessionId, setSessionId] = useState(restoredGame.sessionId);
+  const [sessionDifficulty, setSessionDifficulty] = useState(restoredGame.difficulty);
+  const [sessionHintCount, setSessionHintCount] = useState(restoredGame.hintCount);
   const [showLegalMoves, setShowLegalMoves] = useState(!lesson);
   const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -298,13 +363,29 @@ export function GameScreen({
     nextSession: GameSession<unknown, unknown>,
     completedMove?: CompletedMove,
     nextPendingPromotion: PendingPromotion | null = null,
+    metadata?: {
+      sessionId?: string;
+      difficulty?: NpcDifficulty;
+      hintCount?: number;
+      sourceData?: AppDataV1;
+    },
   ) => {
     const result = persistSession(
       adapter, storage, nextSession, mode, lesson, initialLesson,
-      completedMove, nextPendingPromotion,
+      metadata?.sessionId ?? sessionId,
+      metadata?.difficulty ?? sessionDifficulty,
+      metadata?.hintCount ?? sessionHintCount,
+      now(),
+      completedMove,
+      nextPendingPromotion,
+      metadata?.sourceData,
     );
     if (!result.ok) setMessage(result.message);
   };
+
+  useEffect(() => {
+    if (session.result.status !== 'playing') save(session, undefined, pendingPromotion);
+  }, [session.result.status]);
 
   const handleExit = () => {
     setPendingPromotion(null);
@@ -323,7 +404,7 @@ export function GameScreen({
     const timeout = window.setTimeout(() => {
       try {
         const npcMove = findNpcMove(adapter.rules, session.state, {
-          difficulty: npcDifficulty,
+          difficulty: sessionDifficulty,
           evaluate: adapter.evaluate,
         });
         const result = playMove(session, npcMove);
@@ -344,7 +425,7 @@ export function GameScreen({
     }, 250);
     return () => window.clearTimeout(timeout);
   }, [
-    adapter, initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn,
+    adapter, initialLesson, lesson, mode, sessionDifficulty, npcOwnsTurn,
     paused, pendingPromotion, session, storage,
   ]);
 
@@ -436,14 +517,29 @@ export function GameScreen({
     setMessage(legalMessageFor(adapter, currentPlayer));
     const data = loadAppData(storage).data;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
-    data.progress[adapter.id] = { ...progress, hintCount: progress.hintCount + 1 };
-    const result = saveAppData(storage, data);
-    if (!result.ok) setMessage(result.message);
+    const nextHintCount = sessionHintCount + 1;
+    const nextData: AppDataV1 = {
+      ...data,
+      progress: {
+        ...data.progress,
+        [adapter.id]: { ...progress, hintCount: progress.hintCount + 1 },
+      },
+    };
+    setSessionHintCount(nextHintCount);
+    save(session, undefined, pendingPromotion, {
+      hintCount: nextHintCount,
+      sourceData: nextData,
+    });
   };
 
   const handleRestart = () => {
     const nextSession = makeSession(adapter, mode, initialLesson);
+    const nextSessionId = createSessionId();
+    const nextDifficulty = currentDifficulty(loadAppData(storage).data, adapter.id);
     setSession(nextSession);
+    setSessionId(nextSessionId);
+    setSessionDifficulty(nextDifficulty);
+    setSessionHintCount(0);
     setPaused(false);
     setPendingPromotion(null);
     setShakeMarker(0);
@@ -451,7 +547,11 @@ export function GameScreen({
     setMessage(lesson
       ? adapter.lessonVoice[lesson.voiceKey]
       : freeMessageFor(adapter, adapter.rules.currentPlayer(nextSession.state)));
-    save(nextSession);
+    save(nextSession, undefined, null, {
+      sessionId: nextSessionId,
+      difficulty: nextDifficulty,
+      hintCount: 0,
+    });
   };
 
   return (

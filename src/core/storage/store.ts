@@ -9,10 +9,26 @@ import {
 export const APP_DATA_STORAGE_KEY = 'qiqi-forest:v1';
 export const CLEAR_APP_DATA_CONFIRMATION = '確認清除且無法復原' as const;
 
+const memoryValues = new Map<string, string>();
+const memoryStorage: StorageAdapter = {
+  getItem: (key) => memoryValues.get(key) ?? null,
+  setItem: (key, value) => memoryValues.set(key, value),
+  removeItem: (key) => memoryValues.delete(key),
+};
+
 export interface StorageAdapter {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+}
+
+export function defaultStorageAdapter(): StorageAdapter {
+  if (typeof window === 'undefined' || window.location.protocol === 'about:') return memoryStorage;
+  try {
+    return window.localStorage;
+  } catch {
+    return memoryStorage;
+  }
 }
 
 export type SaveResult =

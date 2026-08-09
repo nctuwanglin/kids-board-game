@@ -23,7 +23,12 @@ async function seedChess(page: Page, options: SeedOptions): Promise<void> {
         npcDifficulty: 'auto', voice: true, sound: true, moveHints: true,
         restReminderMinutes: 15, rotateTwoPlayerBoard: false,
       },
-      progress: {},
+      progress: {
+        chess: {
+          completedLessons: ['chess-pieces', 'chess-moves', 'chess-mini'],
+          hintCount: 0,
+        },
+      },
       savedGames: { 'chess:local-two-player:chess-full': entry },
       rewards: { unlocked: [], placements: {} },
     }));
@@ -31,6 +36,22 @@ async function seedChess(page: Page, options: SeedOptions): Promise<void> {
 }
 
 async function openChess(page: Page): Promise<void> {
+  await page.addInitScript(({ key }) => {
+    const existing = localStorage.getItem(key);
+    const data = existing ? JSON.parse(existing) : {
+      version: 1,
+      child: { nickname: '', avatar: 'rabbit' },
+      settings: {
+        npcDifficulty: 'auto', voice: true, sound: true, moveHints: true,
+        restReminderMinutes: 15, rotateTwoPlayerBoard: false,
+      },
+      progress: {}, savedGames: {}, rewards: { unlocked: [], placements: {} },
+    };
+    data.progress.chess = {
+      completedLessons: ['chess-pieces', 'chess-moves', 'chess-mini'], hintCount: 0,
+    };
+    localStorage.setItem(key, JSON.stringify(data));
+  }, { key: STORAGE_KEY });
   await page.goto('/');
   await page.getByRole('button', { name: /城堡山谷/ }).click();
   await page.getByRole('button', { name: '兩個人輪流玩' }).click();

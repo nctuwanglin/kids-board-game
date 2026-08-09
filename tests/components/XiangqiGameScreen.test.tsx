@@ -35,6 +35,16 @@ function savedGame(
   };
 }
 
+function unlockXiangqiLesson(storage: MemoryStorage, lessonId: XiangqiLessonId): void {
+  const data = createDefaultAppData();
+  const lessonIndex = LESSONS.xiangqi.findIndex(({ id }) => id === lessonId);
+  data.progress.xiangqi = {
+    completedLessons: LESSONS.xiangqi.slice(0, lessonIndex).map(({ id }) => id),
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+}
+
 function loadSaved(storage: MemoryStorage, key: string): XiangqiState {
   const data = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
   return xiangqiRules.deserialize(data.savedGames[key].state);
@@ -79,6 +89,7 @@ it('opens 將軍竹林 modes and all four catalog-driven pictorial stages', asyn
 it.each(XIANGQI_ACTIVITIES)('routes $id into a 90-point lesson and isolated save slot', async ({ id, title }) => {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+  unlockXiangqiLesson(storage, id);
   render(<App storage={storage} />);
   await user.click(screen.getByRole('button', { name: /將軍竹林/ }));
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));

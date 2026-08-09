@@ -39,6 +39,16 @@ function savedGame(
   };
 }
 
+function unlockCheckersLesson(storage: MemoryStorage, lessonId: CheckersLessonId): void {
+  const data = createDefaultAppData();
+  const lessonIndex = LESSONS.checkers.findIndex(({ id }) => id === lessonId);
+  data.progress.checkers = {
+    completedLessons: LESSONS.checkers.slice(0, lessonIndex).map(({ id }) => id),
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+}
+
 afterEach(() => {
   vi.useRealTimers();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
@@ -73,6 +83,7 @@ it('opens 彩虹池塘 modes and four catalog-driven pictorial stages', async ()
 it.each(CHECKERS_ACTIVITY_CASES)('routes $id through direct local play and an isolated save', async ({ id, title }) => {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+  unlockCheckersLesson(storage, id);
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /彩虹池塘/ }));
@@ -91,12 +102,13 @@ it.each(CHECKERS_ACTIVITY_CASES)('routes $id through direct local play and an is
 
 it('routes a full Chinese checkers lesson through single-player mode and returns an NPC move', async () => {
   const storage = new MemoryStorage();
+  unlockCheckersLesson(storage, 'checkers-full');
   const user = userEvent.setup();
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /彩虹池塘/ }));
   await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
-  await user.click(screen.getByRole('button', { name: /一起練習/ }));
+  await user.click(screen.getByRole('button', { name: /動動腦/ }));
   await user.click(screen.getByRole('button', { name: /121 洞完整對局/ }));
   expect(screen.getByRole('grid', { name: '跳棋星形棋盤' })).toBeVisible();
 

@@ -20,6 +20,16 @@ class MemoryStorage implements StorageAdapter {
   removeItem(key: string) { this.values.delete(key); }
 }
 
+function unlockJungleLesson(storage: MemoryStorage, lessonId: JungleLessonId): void {
+  const data = createDefaultAppData();
+  const lessonIndex = LESSONS.jungle.findIndex(({ id }) => id === lessonId);
+  data.progress.jungle = {
+    completedLessons: LESSONS.jungle.slice(0, lessonIndex).map(({ id }) => id),
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+}
+
 afterEach(() => {
   vi.useRealTimers();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
@@ -55,6 +65,7 @@ it('shows four visually distinct Jungle stages from catalog metadata', async () 
 it.each(JUNGLE_ACTIVITY_CASES)('routes $id with its goal and isolated save key', async ({ id, title }) => {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+  unlockJungleLesson(storage, id);
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
@@ -72,11 +83,13 @@ it.each(JUNGLE_ACTIVITY_CASES)('routes $id with its goal and isolated save key',
 
 it('routes full Jungle play through single-player mode', async () => {
   const user = userEvent.setup();
-  render(<App storage={new MemoryStorage()} />);
+  const storage = new MemoryStorage();
+  unlockJungleLesson(storage, 'jungle-full');
+  render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
   await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
-  await user.click(screen.getByRole('button', { name: /一起練習/ }));
+  await user.click(screen.getByRole('button', { name: /動動腦/ }));
   await user.click(screen.getByRole('button', { name: /7×9 完整對局/ }));
   expect(screen.getByRole('grid', { name: '鬥獸棋棋盤' })).toBeVisible();
 });
@@ -223,6 +236,7 @@ it('isolates Jungle free, lesson, and Reversi save contexts', () => {
 
 it('does not complete terrain progress after an accepted ordinary move', () => {
   const storage = new MemoryStorage();
+  unlockJungleLesson(storage, 'jungle-terrain');
   render(
     <GameScreen
       gameId="jungle"
@@ -246,6 +260,7 @@ it.each([
   { label: 'tiger river jump', from: 47, to: 19 },
 ])('completes terrain progress through accepted $label flow', ({ from, to }) => {
   const storage = new MemoryStorage();
+  unlockJungleLesson(storage, 'jungle-terrain');
   render(
     <GameScreen
       gameId="jungle"

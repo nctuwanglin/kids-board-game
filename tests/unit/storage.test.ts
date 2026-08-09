@@ -66,6 +66,19 @@ function makeAppData(): AppDataV1 {
     progress: {
       chess: { completedLessons: ['chess-piece-intro'], hintCount: 2 },
     },
+    autoDifficulty: {
+      chess: { level: 'expert', evaluatedSummaryId: 'game-1' },
+    },
+    gameSummaries: [{
+      id: 'game-1',
+      gameId: 'chess',
+      mode: 'single',
+      activity: { type: 'free' },
+      result: 'win',
+      hints: 1,
+      difficulty: 'thinking',
+      completedAt: 100,
+    }],
     savedGames: { chess: { board: 'serialized-game-state' } },
     rewards: {
       unlocked: ['acorn-sticker'],
@@ -159,6 +172,63 @@ describe('local app data storage', () => {
     expect(result.data.savedGames).toEqual({ chess: { board: 'future-save' } });
     expect(result.data.rewards.unlocked).toEqual(['leaf-sticker']);
     expect(storage.raw()).toBe(JSON.stringify(source));
+  });
+
+  it('migrates legacy V1 data that predates summaries and adaptive difficulty', () => {
+    const legacy = makeAppData() as unknown as Record<string, unknown>;
+    delete legacy.autoDifficulty;
+    delete legacy.gameSummaries;
+    const storage = new MemoryStorage(JSON.stringify(legacy));
+
+    const result = loadAppData(storage);
+
+    expect(result.warning).toBeUndefined();
+    expect(result.data.autoDifficulty).toEqual({});
+    expect(result.data.gameSummaries).toEqual([]);
+    expect(result.data.progress.chess?.hintCount).toBe(2);
+  });
+
+  it('salvages only valid summaries and adaptive levels from damaged V1 data', () => {
+    const source = makeAppData() as unknown as Record<string, unknown>;
+    source.autoDifficulty = {
+      reversi: { level: 'practice', evaluatedSummaryId: 'r1' },
+      chess: { level: 'impossible' },
+    };
+    source.gameSummaries = [
+      {
+        id: 'r1', gameId: 'reversi', mode: 'single', activity: { type: 'free' },
+        result: 'loss', hints: 3, difficulty: 'thinking', completedAt: 20,
+      },
+      { id: 'broken', gameId: 'reversi', result: 'loss' },
+    ];
+    const storage = new MemoryStorage(JSON.stringify(source));
+
+    const result = loadAppData(storage);
+
+    expect(result.warning).toBe('corrupt-data');
+    expect(result.data.autoDifficulty).toEqual({
+      reversi: { level: 'practice', evaluatedSummaryId: 'r1' },
+    });
+    expect(result.data.gameSummaries.map(({ id }) => id)).toEqual(['r1']);
+  });
+
+  it('deduplicates damaged summary ids and restores deterministic time order', () => {
+    const source = makeAppData();
+    const original = source.gameSummaries[0]!;
+    source.gameSummaries = [
+      { ...original, id: 'late', completedAt: 30 },
+      { ...original, id: 'early', completedAt: 10 },
+      { ...original, id: 'late', completedAt: 40 },
+    ];
+    const storage = new MemoryStorage(JSON.stringify(source));
+
+    const result = loadAppData(storage);
+
+    expect(result.warning).toBe('corrupt-data');
+    expect(result.data.gameSummaries.map(({ id, completedAt }) => ({ id, completedAt }))).toEqual([
+      { id: 'early', completedAt: 10 },
+      { id: 'late', completedAt: 30 },
+    ]);
   });
 
   it('keeps an in-memory copy when browser storage throws', () => {
