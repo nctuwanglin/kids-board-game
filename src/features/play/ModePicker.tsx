@@ -4,7 +4,7 @@ import type { NpcDifficulty } from '../../core/npc/search';
 import { LESSONS, type GameLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess';
+  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
   gameName: string;
   onBack: () => void;
   onStart: (
@@ -50,7 +50,8 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
     const catalogActivities = gameId === 'jungle'
       ? LESSONS.jungle
       : gameId === 'checkers' ? LESSONS.checkers
-        : gameId === 'chess' ? LESSONS.chess : [];
+        : gameId === 'chess' ? LESSONS.chess
+          : gameId === 'xiangqi' ? LESSONS.xiangqi : [];
     return (
       <main className="mode-picker activity-picker">
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
@@ -95,6 +96,19 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
                   </span>
                   <strong>8×8 自由對局</strong>
                   <small>不帶任務，自由完成一局標準西洋棋</small>
+                </button>
+              )}
+              {gameId === 'xiangqi' && (
+                <button
+                  className="activity-card xiangqi-activity-card"
+                  type="button"
+                  onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
+                >
+                  <span aria-label="自由象棋盤圖" className="activity-signature" role="img">
+                    帥 ○　楚河漢界　◆ 將
+                  </span>
+                  <strong>9×10 自由對局</strong>
+                  <small>不帶任務，自由完成一局正式象棋</small>
                 </button>
               )}
             </>
@@ -145,10 +159,12 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           onClick={() => setShowLevels(true)}
         >
           <span aria-hidden="true">{gameId === 'jungle' ? '🦁'
-            : gameId === 'checkers' ? '🐸' : gameId === 'chess' ? '🦉' : '🐼'}</span>
+            : gameId === 'checkers' ? '🐸' : gameId === 'chess' ? '🦉'
+              : gameId === 'xiangqi' ? '🐘' : '🐼'}</span>
           <strong>單人對森林夥伴</strong>
           <small>和{gameId === 'jungle' ? '獅子'
-            : gameId === 'checkers' ? '青蛙' : gameId === 'chess' ? '貓頭鷹' : '熊貓'}輪流下棋</small>
+            : gameId === 'checkers' ? '青蛙' : gameId === 'chess' ? '貓頭鷹'
+              : gameId === 'xiangqi' ? '大象' : '熊貓'}輪流下棋</small>
         </button>
         <button
           className="mode-card"

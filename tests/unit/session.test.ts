@@ -8,6 +8,7 @@ import {
   type GameSession,
 } from '../../src/core/game/session';
 import type { GameRules, Player, Position } from '../../src/core/game/types';
+import { xiangqiRules } from '../../src/games/xiangqi/rules';
 
 type LineMove = { from: number; to: number };
 type LineState = { moves: readonly LineMove[]; turn: Player };
@@ -132,12 +133,10 @@ describe('game session', () => {
 });
 
 describe('game registry', () => {
-  it('returns a registered rules object and rejects duplicates', () => {
+  it('returns the production Xiangqi rules and rejects attempts to overwrite them', () => {
     const rules = makeLineGameRules();
 
-    registerGame('xiangqi', rules);
-
-    expect(getGameRules('xiangqi')).toBe(rules);
+    expect(getGameRules('xiangqi')).toBe(xiangqiRules);
     expectTypeOf(getGameRules('xiangqi')).toEqualTypeOf<GameRules<unknown, unknown> | undefined>();
     // @ts-expect-error Dynamic registry lookup cannot select arbitrary state and move types.
     getGameRules<WrongState, WrongMove>('xiangqi');

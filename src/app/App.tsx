@@ -14,7 +14,7 @@ type Screen =
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
-    gameId: 'reversi' | 'jungle' | 'checkers' | 'chess';
+    gameId: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
     mode: GameMode;
     difficulty: NpcDifficulty;
     lessonId?: GameLessonId;
@@ -42,7 +42,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   }
 
   if (screen.gameId !== 'reversi' && screen.gameId !== 'jungle'
-    && screen.gameId !== 'checkers' && screen.gameId !== 'chess') {
+    && screen.gameId !== 'checkers' && screen.gameId !== 'chess'
+    && screen.gameId !== 'xiangqi') {
     const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
     if (!kingdom) return null;
     return (
@@ -71,7 +72,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
       gameId={screen.gameId}
       gameName={screen.gameId === 'reversi' ? '黑白棋'
         : screen.gameId === 'jungle' ? '鬥獸棋'
-          : screen.gameId === 'chess' ? '西洋棋' : '跳棋'}
+          : screen.gameId === 'chess' ? '西洋棋'
+            : screen.gameId === 'xiangqi' ? '象棋' : '跳棋'}
       onBack={() => setScreen({ page: 'map' })}
       onStart={startGame}
     />

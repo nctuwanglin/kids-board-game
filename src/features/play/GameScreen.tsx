@@ -13,6 +13,7 @@ import type { GameLessonId } from '../lessons/catalog';
 import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
+import { CompactXiangqiView } from './CompactXiangqiView';
 import { gameAdapterFor, type GameAdapter, type PlayLesson } from './gameAdapters';
 import {
   positionToSquare,
@@ -22,7 +23,7 @@ import {
 import type { Square } from 'chess.js';
 
 export interface GameScreenProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess';
+  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
@@ -242,6 +243,9 @@ export function GameScreen({
   const [compactChess, setCompactChess] = useState(
     () => gameId === 'chess' && typeof window !== 'undefined' && window.innerWidth < 390,
   );
+  const [compactXiangqi, setCompactXiangqi] = useState(
+    () => gameId === 'xiangqi' && typeof window !== 'undefined' && window.innerWidth < 438,
+  );
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(
     restoredGame.pendingPromotion,
   );
@@ -251,9 +255,10 @@ export function GameScreen({
   const [message, setMessage] = useState(
     restoredGame.pendingPromotion
       ? '小兵抵達城堡頂端！請選一位新夥伴。'
-      : lesson
-      ? adapter.lessonVoice[lesson.voiceKey]
-      : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state)),
+      : adapter.statusMessage?.(restoredGame.session.state)
+        ?? (lesson
+          ? adapter.lessonVoice[lesson.voiceKey]
+          : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state))),
   );
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
@@ -278,6 +283,13 @@ export function GameScreen({
   useEffect(() => {
     if (gameId !== 'chess') return undefined;
     const updateWidth = () => setCompactChess(window.innerWidth < 390);
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [gameId]);
+
+  useEffect(() => {
+    if (gameId !== 'xiangqi') return undefined;
+    const updateWidth = () => setCompactXiangqi(window.innerWidth < 438);
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
   }, [gameId]);
@@ -500,6 +512,13 @@ export function GameScreen({
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
               onPositionPress={handleCellPress}
             />
+          ) : compactXiangqi ? (
+            <CompactXiangqiView
+              cells={adapter.cells(session, showLegalMoves)}
+              currentPlayer={currentPlayer}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+              onPositionPress={handleCellPress}
+            />
           ) : <BoardView
             cells={adapter.cells(session, showLegalMoves)}
             disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
@@ -510,7 +529,8 @@ export function GameScreen({
             boardLabel={adapter.boardLabel}
             boardClassName={adapter.boardClassName}
             target48={adapter.id === 'jungle' || adapter.id === 'checkers'
-              || adapter.id === 'chess' || adapter.cols(session.state) === 8}
+              || adapter.id === 'chess' || adapter.id === 'xiangqi'
+              || adapter.cols(session.state) === 8}
             shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
           />}
@@ -545,6 +565,8 @@ export function GameScreen({
                 ? session.result.winner === 'first' ? '紅方' : '藍方'
                 : adapter.id === 'chess'
                   ? session.result.winner === 'first' ? '白方' : '黑方'
+                  : adapter.id === 'xiangqi'
+                    ? session.result.winner === 'first' ? '紅方' : '黑方'
                   : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
           <button type="button" onClick={handleRestart}>再玩一次</button>
           <button type="button" onClick={handleExit}>回森林地圖</button>

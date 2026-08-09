@@ -26,6 +26,13 @@ import {
   reversiRules,
   reversiStateFromRows,
 } from '../../games/reversi/rules';
+import {
+  createXiangqiState,
+  xiangqiPieceAt,
+  xiangqiRules,
+  type XiangqiMove,
+  type XiangqiState,
+} from '../../games/xiangqi/rules';
 
 export type ReversiLessonId =
   | 'reversi-pieces'
@@ -66,7 +73,35 @@ export type ChessLessonId =
   | 'chess-mini'
   | 'chess-full';
 
-export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId | ChessLessonId;
+export type XiangqiLessonId =
+  | 'xiangqi-pieces'
+  | 'xiangqi-moves'
+  | 'xiangqi-mini'
+  | 'xiangqi-full';
+
+export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId | ChessLessonId
+  | XiangqiLessonId;
+
+export interface XiangqiLesson {
+  readonly id: XiangqiLessonId;
+  readonly boardSize: '9×10';
+  readonly initialState: XiangqiState;
+  readonly goal: string;
+  readonly voiceKey: string;
+  readonly activity: {
+    readonly title: string;
+    readonly detail: string;
+    readonly pictogram: string;
+    readonly cueLabel: string;
+  };
+  readonly successPredicate: (state: XiangqiState) => boolean;
+  readonly successMovePredicate: (
+    beforeState: XiangqiState,
+    move: XiangqiMove,
+    afterState: XiangqiState,
+  ) => boolean;
+  readonly nextLessonId?: XiangqiLessonId;
+}
 
 export interface ChessLesson {
   readonly id: ChessLessonId;
@@ -471,7 +506,118 @@ const chessLessons: readonly ChessLesson[] = [
   },
 ] as const;
 
+const xiangqiPiecesState = xiangqiRules.initialState();
+const xiangqiMovesState = createXiangqiState([
+  { type: 'general', player: 'second', row: 0, col: 4 },
+  { type: 'cannon', player: 'first', row: 5, col: 4 },
+  { type: 'rook', player: 'first', row: 7, col: 0 },
+  { type: 'horse', player: 'first', row: 7, col: 2 },
+  { type: 'general', player: 'first', row: 9, col: 4 },
+]);
+const xiangqiMiniState = createXiangqiState([
+  { type: 'general', player: 'second', row: 0, col: 4 },
+  { type: 'rook', player: 'second', row: 2, col: 0 },
+  { type: 'cannon', player: 'second', row: 2, col: 7 },
+  { type: 'soldier', player: 'second', row: 3, col: 4 },
+  { type: 'soldier', player: 'first', row: 5, col: 4 },
+  { type: 'rook', player: 'first', row: 7, col: 0 },
+  { type: 'cannon', player: 'first', row: 7, col: 7 },
+  { type: 'general', player: 'first', row: 9, col: 4 },
+]);
+const xiangqiFullState = xiangqiRules.initialState();
+
+function completedXiangqiMove(
+  beforeState: XiangqiState,
+  move: XiangqiMove,
+  afterState: XiangqiState,
+  allowedTypes?: readonly ('rook' | 'horse' | 'cannon')[],
+): boolean {
+  const piece = xiangqiPieceAt(beforeState, move.from);
+  if (!piece || (allowedTypes && !allowedTypes.includes(piece.type as 'rook' | 'horse' | 'cannon'))) {
+    return false;
+  }
+  const legal = xiangqiRules.legalMoves(beforeState).find((candidate) => (
+    xiangqiRules.isSameMove(candidate, move)
+  ));
+  if (!legal) return false;
+  return JSON.stringify(xiangqiRules.serialize(xiangqiRules.applyMove(beforeState, legal)))
+    === JSON.stringify(xiangqiRules.serialize(afterState));
+}
+
+const xiangqiLessons: readonly XiangqiLesson[] = [
+  {
+    id: 'xiangqi-pieces',
+    boardSize: '9×10',
+    initialState: xiangqiPiecesState,
+    goal: '認識紅方與黑方的七種象棋棋子',
+    voiceKey: 'lesson.xiangqi.pieces',
+    activity: {
+      title: '七子竹林認識站',
+      detail: '看看將、士、象、車、馬、砲和卒',
+      pictogram: '帥 仕 相 俥 傌 炮 兵',
+      cueLabel: '七種象棋棋子圖',
+    },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => completedXiangqiMove(before, move, after),
+    nextLessonId: 'xiangqi-moves',
+  },
+  {
+    id: 'xiangqi-moves',
+    boardSize: '9×10',
+    initialState: xiangqiMovesState,
+    goal: '練習車直走、馬跳日，或讓炮越過一子吃棋',
+    voiceKey: 'lesson.xiangqi.moves',
+    activity: {
+      title: '車馬炮走法小教室',
+      detail: '在九宮與楚河漢界旁找合法落點',
+      pictogram: '車 ↕　馬 日　炮 ◎',
+      cueLabel: '車馬炮走法圖',
+    },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => (
+      completedXiangqiMove(before, move, after, ['rook', 'horse', 'cannon'])
+    ),
+    nextLessonId: 'xiangqi-mini',
+  },
+  {
+    id: 'xiangqi-mini',
+    boardSize: '9×10',
+    initialState: xiangqiMiniState,
+    goal: '用少量棋子保護帥，找出將軍或將死',
+    voiceKey: 'lesson.xiangqi.mini',
+    activity: {
+      title: '護帥迷你棋局',
+      detail: '保留將帥與正式安全規則的短棋局',
+      pictogram: '帥 🛡 將',
+      cueLabel: '象棋護帥圖',
+    },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => (
+      completedXiangqiMove(before, move, after) && xiangqiRules.result(after).status !== 'playing'
+    ),
+    nextLessonId: 'xiangqi-full',
+  },
+  {
+    id: 'xiangqi-full',
+    boardSize: '9×10',
+    initialState: xiangqiFullState,
+    goal: '完成一局正式象棋，守住自己的將帥',
+    voiceKey: 'lesson.xiangqi.full',
+    activity: {
+      title: '9×10 完整對局',
+      detail: '帶領紅黑兩軍跨過楚河漢界',
+      pictogram: '紅 ○　楚河漢界　◆ 黑',
+      cueLabel: '完整象棋盤圖',
+    },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => (
+      completedXiangqiMove(before, move, after) && xiangqiRules.result(after).status !== 'playing'
+    ),
+  },
+] as const;
+
 export const LESSONS = {
+  xiangqi: xiangqiLessons,
   chess: chessLessons,
   reversi: reversiLessons,
   jungle: jungleLessons,

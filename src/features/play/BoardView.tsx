@@ -11,6 +11,8 @@ export interface BoardCellViewModel {
   readonly captureDestination?: boolean;
   readonly checkedKing?: boolean;
   readonly squareShade?: 'light' | 'dark';
+  readonly palaceLine?: 'forward' | 'back' | 'cross';
+  readonly riverBank?: boolean;
   readonly terrain?: 'land' | 'water' | 'trap' | 'den';
   readonly terrainOwner?: 'first' | 'second';
   readonly terrainCue?: string;
@@ -66,11 +68,14 @@ export function BoardView({
       role="grid"
       style={{ '--board-size': size, '--board-cols': cols, '--board-rows': rows } as React.CSSProperties}
     >
+      {boardClassName === 'xiangqi-board' && (
+        <span aria-hidden="true" className="xiangqi-river-label">楚河漢界</span>
+      )}
       {cells.map((cell) => (
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
+          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.palaceLine ? ` xiangqi-palace-${cell.palaceLine}` : ''}${cell.riverBank ? ' xiangqi-river-bank' : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"
@@ -81,6 +86,7 @@ export function BoardView({
           type="button"
           onClick={() => onCellPress(cell.position)}
         >
+          {cell.palaceLine && <span aria-hidden="true" className="xiangqi-palace-line" />}
           {cell.terrainCue && <span aria-hidden="true" className="terrain-cue">{cell.terrainCue}</span>}
           {cell.piece && (
             <span aria-hidden="true" className={`disc disc-${cell.piece}`} />

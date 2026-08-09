@@ -1,6 +1,8 @@
 import type { GameSession } from '../../core/game/session';
 import type { GameId, GameRules, Player, Position } from '../../core/game/types';
-import type { ChessLesson, CheckersLesson, JungleLesson, ReversiLesson } from '../lessons/catalog';
+import type {
+  ChessLesson, CheckersLesson, JungleLesson, ReversiLesson, XiangqiLesson,
+} from '../lessons/catalog';
 import { LESSONS } from '../lessons/catalog';
 import { evaluateCheckers } from '../../games/checkers/evaluate';
 import { CHECKERS_COORDS, toScreenPosition } from '../../games/checkers/geometry';
@@ -31,6 +33,17 @@ import {
   type ChessPromotion,
   type ChessState,
 } from '../../games/chess/rules';
+import { evaluateXiangqi } from '../../games/xiangqi/evaluate';
+import {
+  XIANGQI_COLS,
+  XIANGQI_ROWS,
+  xiangqiInCheck,
+  xiangqiPieceAt,
+  xiangqiRules,
+  type XiangqiMove,
+  type XiangqiPieceType,
+  type XiangqiState,
+} from '../../games/xiangqi/rules';
 import type { BoardCellViewModel } from './BoardView';
 
 export interface PlayLesson {
@@ -47,7 +60,7 @@ export interface PlayLesson {
 }
 
 export interface GameAdapter {
-  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers' | 'chess'>;
+  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi'>;
   readonly rules: GameRules<unknown, unknown>;
   readonly lessons: readonly PlayLesson[];
   readonly evaluate: (state: unknown, perspective: Player) => number;
@@ -91,6 +104,20 @@ const CHESS_VIEW = {
   k: { white: '♔', black: '♚', name: '國王' },
 } as const;
 
+const XIANGQI_VIEW: Readonly<Record<XiangqiPieceType, {
+  readonly first: string;
+  readonly second: string;
+  readonly name: string;
+}>> = {
+  general: { first: '帥', second: '將', name: '將帥' },
+  advisor: { first: '仕', second: '士', name: '士' },
+  elephant: { first: '相', second: '象', name: '象' },
+  horse: { first: '傌', second: '馬', name: '馬' },
+  rook: { first: '俥', second: '車', name: '車' },
+  cannon: { first: '炮', second: '砲', name: '炮' },
+  soldier: { first: '兵', second: '卒', name: '兵卒' },
+};
+
 const ANIMAL_VIEW: Readonly<Record<Animal, { glyph: string; name: string }>> = {
   rat: { glyph: '鼠', name: '老鼠' },
   cat: { glyph: '貓', name: '貓咪' },
@@ -120,7 +147,7 @@ function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
 }
 
 function makeStateRequirement<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers' | 'chess',
+  id: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
   rules: GameRules<S, M>,
 ): (state: unknown) => S {
   return (state) => {
@@ -130,7 +157,7 @@ function makeStateRequirement<S, M>(
 }
 
 function eraseRules<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers' | 'chess',
+  id: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
   rules: GameRules<S, M>,
   requireState: (state: unknown) => S,
   isMove: (value: unknown) => value is M,
@@ -161,6 +188,7 @@ const requireReversiState = makeStateRequirement('reversi', reversiRules);
 const requireJungleState = makeStateRequirement('jungle', jungleRules);
 const requireCheckersState = makeStateRequirement('checkers', checkersRules);
 const requireChessState = makeStateRequirement('chess', chessRules);
+const requireXiangqiState = makeStateRequirement('xiangqi', xiangqiRules);
 
 function samePosition(a: Position, b: Position): boolean {
   return a.row === b.row && a.col === b.col;
@@ -283,6 +311,51 @@ function chessCells(
       checkedKing: (status === 'check' || status === 'checkmate')
         && piece?.type === 'k' && player === chessRules.currentPlayer(state),
       squareShade: (position.row + position.col) % 2 === 0 ? 'light' : 'dark',
+    };
+  });
+}
+
+function xiangqiPalaceLine(row: number, col: number): BoardCellViewModel['palaceLine'] {
+  const palaceRow = row <= 2 ? row : row >= 7 ? row - 7 : -1;
+  if (palaceRow < 0 || col < 3 || col > 5) return undefined;
+  const palaceCol = col - 3;
+  if (palaceRow === 1 && palaceCol === 1) return 'cross';
+  if (palaceRow === palaceCol) return 'back';
+  if (palaceRow + palaceCol === 2) return 'forward';
+  return undefined;
+}
+
+function xiangqiCells(
+  session: GameSession<unknown, unknown>,
+  showLegalMoves: boolean,
+): readonly BoardCellViewModel[] {
+  const state = requireXiangqiState(session.state);
+  const legal = showLegalMoves && session.selected
+    ? xiangqiRules.legalMoves(state).filter(({ from }) => samePosition(from, session.selected!))
+    : [];
+  const checked = xiangqiInCheck(state, state.turn);
+  return Array.from({ length: XIANGQI_ROWS * XIANGQI_COLS }, (_, index) => {
+    const position = { row: Math.floor(index / XIANGQI_COLS), col: index % XIANGQI_COLS };
+    const piece = xiangqiPieceAt(state, position);
+    const view = piece ? XIANGQI_VIEW[piece.type] : undefined;
+    const sideName = piece?.player === 'first' ? '紅方' : '黑方';
+    const legalMoves = legal.filter(({ to }) => samePosition(to, position));
+    return {
+      position,
+      piece: null,
+      pieceGlyph: piece && view ? view[piece.player] : undefined,
+      pieceClassName: piece ? `xiangqi-piece xiangqi-piece-${piece.player}` : undefined,
+      pieceSideCue: piece ? (piece.player === 'first' ? '○' : '◆') : undefined,
+      label: piece
+        ? `第 ${position.row + 1} 列第 ${position.col + 1} 路，${sideName}${piece.player === 'first' ? view?.first : view?.second}棋`
+        : `第 ${position.row + 1} 列第 ${position.col + 1} 路，空位`,
+      legalLabel: `可以走到這裡，第 ${position.row + 1} 列第 ${position.col + 1} 路${piece ? `，吃掉${sideName}${piece.player === 'first' ? view?.first : view?.second}棋` : ''}`,
+      selected: session.selected ? samePosition(session.selected, position) : false,
+      legalDestination: legalMoves.length > 0,
+      captureDestination: legalMoves.length > 0 && piece !== undefined,
+      checkedKing: checked && piece?.type === 'general' && piece.player === state.turn,
+      palaceLine: xiangqiPalaceLine(position.row, position.col),
+      riverBank: position.row === 4 || position.row === 5,
     };
   });
 }
@@ -486,7 +559,65 @@ const chessAdapter: GameAdapter = {
   ) ? move.promotion : undefined,
 };
 
-export function gameAdapterFor(gameId: 'reversi' | 'jungle' | 'checkers' | 'chess'): GameAdapter {
+const xiangqiAdapter: GameAdapter = {
+  id: 'xiangqi',
+  rules: eraseRules<XiangqiState, XiangqiMove>(
+    'xiangqi',
+    xiangqiRules,
+    requireXiangqiState,
+    (move): move is XiangqiMove => isRecord(move) && isPosition(move.from) && isPosition(move.to),
+  ),
+  lessons: asLessons<XiangqiState>(LESSONS.xiangqi as readonly XiangqiLesson[]),
+  evaluate: (state, perspective) => evaluateXiangqi(requireXiangqiState(state), perspective),
+  title: '將軍竹林象棋局',
+  boardLabel: '象棋楚河漢界棋盤',
+  boardClassName: 'xiangqi-board',
+  rows: (state) => { requireXiangqiState(state); return XIANGQI_ROWS; },
+  cols: (state) => { requireXiangqiState(state); return XIANGQI_COLS; },
+  requiresSelection: true,
+  freeMessage: '先選一枚紅方○棋子，再走到亮起來的棋點。',
+  legalMessage: '竹葉亮點是合法落點，帶劍外框代表可以吃棋。',
+  freeMessageForPlayer: (player) => (
+    `先選一枚${player === 'first' ? '紅方○' : '黑方◆'}棋子，再走到亮起來的棋點。`
+  ),
+  legalMessageForPlayer: (player) => (
+    `${player === 'first' ? '紅方○' : '黑方◆'}可以走到竹葉亮點，帶劍外框代表可以吃棋。`
+  ),
+  illegalMessage: '這一步會讓將帥遇到危險，請看看竹葉亮點。',
+  lessonControlLabel: '看看合法的象棋落點',
+  lessonControlGlyph: '🐘',
+  lessonVoice: {
+    'lesson.xiangqi.pieces': '看看紅方圓記號和黑方菱形記號，再選一枚棋走走看。',
+    'lesson.xiangqi.moves': '車走直線，馬走日字，炮要隔一枚棋才能吃。',
+    'lesson.xiangqi.mini': '守住自己的帥，再找一步能讓對方無路可走。',
+    'lesson.xiangqi.full': '跨過楚河漢界，記得將和帥不能面對面。',
+  },
+  turnLabel: (player) => player === 'first' ? '紅方輪到你' : '黑方輪到你',
+  statusMessage: (state) => xiangqiInCheck(
+    requireXiangqiState(state), xiangqiRules.currentPlayer(requireXiangqiState(state)),
+  ) ? `${xiangqiRules.currentPlayer(requireXiangqiState(state)) === 'first' ? '帥' : '將'}被將軍了！只能走解將的竹葉亮點。` : undefined,
+  hintPosition: (state) => xiangqiRules.legalMoves(requireXiangqiState(state))[0]?.from,
+  stateFitsLesson: (state, lesson) => {
+    const candidate = requireXiangqiState(state);
+    if (!lesson) return true;
+    const expected = requireXiangqiState(lesson.initialState);
+    return (['first', 'second'] as const).every((player) => PIECE_TYPES.every((type) => (
+      candidate.pieces.filter((piece) => piece.player === player && piece.type === type).length
+      <= expected.pieces.filter((piece) => piece.player === player && piece.type === type).length
+    )));
+  },
+  cells: xiangqiCells,
+  moveAt: (_state, selected, position) => selected ? { from: selected, to: position } : undefined,
+};
+
+const PIECE_TYPES: readonly XiangqiPieceType[] = [
+  'general', 'advisor', 'elephant', 'horse', 'rook', 'cannon', 'soldier',
+];
+
+export function gameAdapterFor(
+  gameId: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
+): GameAdapter {
+  if (gameId === 'xiangqi') return xiangqiAdapter;
   if (gameId === 'chess') return chessAdapter;
   if (gameId === 'jungle') return jungleAdapter;
   if (gameId === 'checkers') return checkersAdapter;

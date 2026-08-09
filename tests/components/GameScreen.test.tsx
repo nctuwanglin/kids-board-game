@@ -119,16 +119,17 @@ it('reinitializes the production GameScreen when switching from free play to les
   expect(discCounts()).toEqual({ black: 2, white: 2 });
 });
 
-it('shows an honest arrival screen instead of Reversi controls for another kingdom', async () => {
+it('opens production Xiangqi modes instead of falling back to Reversi or an arrival placeholder', async () => {
   const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /將軍竹林/ }));
 
-  expect(screen.getByRole('heading', { name: '抵達將軍竹林' })).toBeVisible();
-  expect(screen.getByRole('img', { name: '將軍竹林圖案' })).toBeVisible();
-  expect(screen.getByRole('button', { name: '回森林地圖' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: '單人對森林夥伴' })).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '象棋要怎麼玩？' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: '抵達將軍竹林' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('grid', { name: '黑白棋棋盤' })).not.toBeInTheDocument();
 });
 
 it('shows visible labeled picture cues for difficulty and game tools', async () => {
