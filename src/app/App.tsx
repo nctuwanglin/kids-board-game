@@ -14,7 +14,7 @@ type Screen =
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
-    gameId: 'reversi' | 'jungle';
+    gameId: 'reversi' | 'jungle' | 'checkers';
     mode: GameMode;
     difficulty: NpcDifficulty;
     lessonId?: GameLessonId;
@@ -41,7 +41,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
     );
   }
 
-  if (screen.gameId !== 'reversi' && screen.gameId !== 'jungle') {
+  if (screen.gameId !== 'reversi' && screen.gameId !== 'jungle' && screen.gameId !== 'checkers') {
     const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
     if (!kingdom) return null;
     return (
@@ -68,7 +68,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   return (
     <ModePicker
       gameId={screen.gameId}
-      gameName={screen.gameId === 'reversi' ? '黑白棋' : '鬥獸棋'}
+      gameName={screen.gameId === 'reversi' ? '黑白棋'
+        : screen.gameId === 'jungle' ? '鬥獸棋' : '跳棋'}
       onBack={() => setScreen({ page: 'map' })}
       onStart={startGame}
     />

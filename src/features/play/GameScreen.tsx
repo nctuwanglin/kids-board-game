@@ -11,10 +11,11 @@ import { findNpcMove, type NpcDifficulty } from '../../core/npc/search';
 import { loadAppData, saveAppData, type SaveResult, type StorageAdapter } from '../../core/storage/store';
 import type { GameLessonId } from '../lessons/catalog';
 import { BoardView } from './BoardView';
+import { CompactCheckersView } from './CompactCheckersView';
 import { gameAdapterFor, type GameAdapter, type PlayLesson } from './gameAdapters';
 
 export interface GameScreenProps {
-  gameId?: 'reversi' | 'jungle';
+  gameId?: 'reversi' | 'jungle' | 'checkers';
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
@@ -156,6 +157,9 @@ export function GameScreen({
   const [jungleTooNarrow, setJungleTooNarrow] = useState(
     () => gameId === 'jungle' && typeof window !== 'undefined' && window.innerWidth < 336,
   );
+  const [compactCheckers, setCompactCheckers] = useState(
+    () => gameId === 'checkers' && typeof window !== 'undefined' && window.innerWidth < 624,
+  );
   const [rotateTwoPlayerBoard] = useState(
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
@@ -171,6 +175,13 @@ export function GameScreen({
   useEffect(() => {
     if (gameId !== 'jungle') return undefined;
     const updateWidth = () => setJungleTooNarrow(window.innerWidth < 336);
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [gameId]);
+
+  useEffect(() => {
+    if (gameId !== 'checkers') return undefined;
+    const updateWidth = () => setCompactCheckers(window.innerWidth < 624);
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
   }, [gameId]);
@@ -322,7 +333,7 @@ export function GameScreen({
               }}
             >
               <span aria-hidden="true" className={adapter.id === 'reversi' ? 'disc disc-white' : 'lesson-paw'}>
-                {adapter.id === 'jungle' ? adapter.lessonControlGlyph : ''}
+                {adapter.id === 'reversi' ? '' : adapter.lessonControlGlyph}
               </span>
               {adapter.lessonControlLabel}
             </button>
@@ -335,6 +346,13 @@ export function GameScreen({
               <strong>請把裝置轉成橫向</strong>
               <p>鬥獸棋需要至少 336px，才能讓每個棋格保持 48px。</p>
             </div>
+          ) : compactCheckers ? (
+            <CompactCheckersView
+              cells={adapter.cells(session, showLegalMoves)}
+              currentPlayer={currentPlayer}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+              onPositionPress={handleCellPress}
+            />
           ) : <BoardView
             cells={adapter.cells(session, showLegalMoves)}
             disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
@@ -344,7 +362,7 @@ export function GameScreen({
             cols={adapter.cols(session.state)}
             boardLabel={adapter.boardLabel}
             boardClassName={adapter.boardClassName}
-            target48={adapter.id === 'jungle' || adapter.cols(session.state) === 8}
+            target48={adapter.id === 'jungle' || adapter.id === 'checkers' || adapter.cols(session.state) === 8}
             shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
           />}
@@ -357,7 +375,7 @@ export function GameScreen({
         <button
           aria-label="悔棋"
           type="button"
-          disabled={npcOwnsTurn || (gameFinished && adapter.id === 'jungle')}
+          disabled={npcOwnsTurn || (gameFinished && adapter.id !== 'reversi')}
           onClick={handleUndo}
         >
           <span role="img" aria-label="悔棋腳印">↶</span><span>悔棋</span>
@@ -375,7 +393,9 @@ export function GameScreen({
             ? '這局平手'
             : `${adapter.id === 'jungle'
               ? session.result.winner === 'first' ? '綠方' : '金方'
-              : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
+              : adapter.id === 'checkers'
+                ? session.result.winner === 'first' ? '紅方' : '藍方'
+                : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
           <button type="button" onClick={handleRestart}>再玩一次</button>
           <button type="button" onClick={onExit}>回森林地圖</button>
         </section>

@@ -1,8 +1,10 @@
 import type { GameId, GameRules } from './types';
 import { jungleRules } from '../../games/jungle/rules';
 import { reversiRules } from '../../games/reversi/rules';
+import { checkersRules } from '../../games/checkers/rules';
 
 const gameRulesById = new Map<GameId, GameRules<unknown, unknown>>([
+  ['checkers', checkersRules as unknown as GameRules<unknown, unknown>],
   ['jungle', jungleRules as unknown as GameRules<unknown, unknown>],
   ['reversi', reversiRules as unknown as GameRules<unknown, unknown>],
 ]);

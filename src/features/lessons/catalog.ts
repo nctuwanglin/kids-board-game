@@ -1,4 +1,11 @@
 import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
+import { BOTTOM_CAMP, TOP_CAMP, axialDistance } from '../../games/checkers/geometry';
+import {
+  checkersRules,
+  createCheckersState,
+  type CheckersMove,
+  type CheckersState,
+} from '../../games/checkers/rules';
 import {
   createJungleState,
   jungleRules,
@@ -39,7 +46,34 @@ export type JungleLessonId =
   | 'jungle-mini'
   | 'jungle-full';
 
-export type GameLessonId = ReversiLessonId | JungleLessonId;
+export type CheckersLessonId =
+  | 'checkers-pieces'
+  | 'checkers-step'
+  | 'checkers-mini'
+  | 'checkers-full';
+
+export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId;
+
+export interface CheckersLesson {
+  readonly id: CheckersLessonId;
+  readonly boardSize: '121-hole star';
+  readonly initialState: CheckersState;
+  readonly goal: string;
+  readonly voiceKey: string;
+  readonly activity: {
+    readonly title: string;
+    readonly detail: string;
+    readonly pictogram: string;
+    readonly cueLabel: string;
+  };
+  readonly successPredicate: (state: CheckersState) => boolean;
+  readonly successMovePredicate?: (
+    beforeState: CheckersState,
+    move: CheckersMove,
+    afterState: CheckersState,
+  ) => boolean;
+  readonly nextLessonId?: CheckersLessonId;
+}
 
 export interface JungleLesson {
   readonly id: JungleLessonId;
@@ -222,7 +256,104 @@ const jungleLessons: readonly JungleLesson[] = [
   },
 ] as const;
 
+const checkersPiecesState = createCheckersState();
+const checkersStepState = createCheckersState([
+  { coord: '0,0', player: 'first' },
+  { coord: '4,-8', player: 'second' },
+]);
+const checkersMiniState = createCheckersState([
+  ...BOTTOM_CAMP.slice(0, 6).map((coord) => ({ coord, player: 'first' as const })),
+  ...TOP_CAMP.slice(-6).map((coord) => ({ coord, player: 'second' as const })),
+]);
+const checkersFullState = createCheckersState();
+
+function movedPieceMatches(
+  beforeState: CheckersState,
+  move: CheckersMove,
+  afterState: CheckersState,
+): boolean {
+  const piece = beforeState.pieces.find(({ coord }) => coord === move.from);
+  return piece !== undefined
+    && !afterState.pieces.some(({ coord }) => coord === move.from)
+    && afterState.pieces.some(({ coord, player }) => coord === move.to && player === piece.player);
+}
+
+function miniTargetReached(state: CheckersState): boolean {
+  return (['first', 'second'] as const).some((player) => {
+    const pieces = state.pieces.filter((piece) => piece.player === player);
+    const target = new Set(player === 'first' ? TOP_CAMP : BOTTOM_CAMP);
+    return pieces.length === 6 && pieces.every(({ coord }) => target.has(coord));
+  });
+}
+
+const checkersLessons: readonly CheckersLesson[] = [
+  {
+    id: 'checkers-pieces',
+    boardSize: '121-hole star',
+    initialState: checkersPiecesState,
+    goal: '認識紅藍玻璃珠，選一顆紅珠走一步',
+    voiceKey: 'lesson.checkers.pieces',
+    activity: {
+      title: '彩色玻璃珠認識站',
+      detail: '找到紅方和藍方的十顆玻璃珠',
+      pictogram: '🔴 🔵',
+      cueLabel: '紅藍玻璃珠圖',
+    },
+    successPredicate: (state) => state.turn !== checkersPiecesState.turn,
+    nextLessonId: 'checkers-step',
+  },
+  {
+    id: 'checkers-step',
+    boardSize: '121-hole star',
+    initialState: checkersStepState,
+    goal: '把紅珠移到旁邊的一個水波洞',
+    voiceKey: 'lesson.checkers.step',
+    activity: {
+      title: '相鄰水波小教室',
+      detail: '練習走到六個方向的隔壁水波',
+      pictogram: '● → ◌',
+      cueLabel: '相鄰水波圖',
+    },
+    successPredicate: () => false,
+    successMovePredicate: (beforeState, move, afterState) => (
+      movedPieceMatches(beforeState, move, afterState)
+      && axialDistance(move.from, move.to) === 1
+    ),
+    nextLessonId: 'checkers-mini',
+  },
+  {
+    id: 'checkers-mini',
+    boardSize: '121-hole star',
+    initialState: checkersMiniState,
+    goal: '用六顆玻璃珠練習單跳和連續跳躍',
+    voiceKey: 'lesson.checkers.mini',
+    activity: {
+      title: '六珠連跳池塘',
+      detail: '用六顆棋練習跨過一顆或連續跨越',
+      pictogram: '● ⇢ ● ⇢ ◌',
+      cueLabel: '連跳水波圖',
+    },
+    successPredicate: miniTargetReached,
+    nextLessonId: 'checkers-full',
+  },
+  {
+    id: 'checkers-full',
+    boardSize: '121-hole star',
+    initialState: checkersFullState,
+    goal: '讓十顆玻璃珠全部抵達對面的三角池',
+    voiceKey: 'lesson.checkers.full',
+    activity: {
+      title: '121 洞完整對局',
+      detail: '在完整星形池塘把十顆棋送到對面',
+      pictogram: '🔴 ★ 🔵',
+      cueLabel: '完整星形棋盤圖',
+    },
+    successPredicate: (state) => checkersRules.result(state).status !== 'playing',
+  },
+] as const;
+
 export const LESSONS = {
   reversi: reversiLessons,
   jungle: jungleLessons,
+  checkers: checkersLessons,
 } as const;

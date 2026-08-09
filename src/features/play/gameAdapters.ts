@@ -1,7 +1,14 @@
 import type { GameSession } from '../../core/game/session';
 import type { GameId, GameRules, Player, Position } from '../../core/game/types';
-import type { JungleLesson, ReversiLesson } from '../lessons/catalog';
+import type { CheckersLesson, JungleLesson, ReversiLesson } from '../lessons/catalog';
 import { LESSONS } from '../lessons/catalog';
+import { evaluateCheckers } from '../../games/checkers/evaluate';
+import { CHECKERS_COORDS, toScreenPosition } from '../../games/checkers/geometry';
+import {
+  checkersRules,
+  type CheckersMove,
+  type CheckersState,
+} from '../../games/checkers/rules';
 import { evaluateJungle } from '../../games/jungle/evaluate';
 import {
   JUNGLE_COLS,
@@ -29,7 +36,7 @@ export interface PlayLesson {
 }
 
 export interface GameAdapter {
-  readonly id: Extract<GameId, 'reversi' | 'jungle'>;
+  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers'>;
   readonly rules: GameRules<unknown, unknown>;
   readonly lessons: readonly PlayLesson[];
   readonly evaluate: (state: unknown, perspective: Player) => number;
@@ -83,7 +90,7 @@ function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
 }
 
 function makeStateRequirement<S, M>(
-  id: 'reversi' | 'jungle',
+  id: 'reversi' | 'jungle' | 'checkers',
   rules: GameRules<S, M>,
 ): (state: unknown) => S {
   return (state) => {
@@ -93,7 +100,7 @@ function makeStateRequirement<S, M>(
 }
 
 function eraseRules<S, M>(
-  id: 'reversi' | 'jungle',
+  id: 'reversi' | 'jungle' | 'checkers',
   rules: GameRules<S, M>,
   requireState: (state: unknown) => S,
   isMove: (value: unknown) => value is M,
@@ -122,6 +129,15 @@ function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: str
 
 const requireReversiState = makeStateRequirement('reversi', reversiRules);
 const requireJungleState = makeStateRequirement('jungle', jungleRules);
+const requireCheckersState = makeStateRequirement('checkers', checkersRules);
+
+function samePosition(a: Position, b: Position): boolean {
+  return a.row === b.row && a.col === b.col;
+}
+
+function checkersCoordAt(position: Position): string | undefined {
+  return CHECKERS_COORDS.find((coord) => samePosition(toScreenPosition(coord), position));
+}
 
 function reversiCells(
   session: GameSession<unknown, unknown>,
@@ -173,6 +189,33 @@ function jungleCells(
       legalDestination: legal.some((move) => move.to.row === rowIndex && move.to.col === colIndex),
     };
   }));
+}
+
+function checkersCells(
+  session: GameSession<unknown, unknown>,
+  showLegalMoves: boolean,
+): readonly BoardCellViewModel[] {
+  const state = requireCheckersState(session.state);
+  const selectedCoord = session.selected ? checkersCoordAt(session.selected) : undefined;
+  const legal = showLegalMoves && selectedCoord
+    ? checkersRules.legalMoves(state).filter(({ from }) => from === selectedCoord)
+    : [];
+  return CHECKERS_COORDS.map((coord) => {
+    const position = toScreenPosition(coord);
+    const piece = state.pieces.find((candidate) => candidate.coord === coord);
+    const playerName = piece?.player === 'first' ? '紅方' : '藍方';
+    return {
+      position,
+      piece: null,
+      pieceGlyph: piece?.player === 'first' ? '🔴' : piece?.player === 'second' ? '🔵' : undefined,
+      pieceClassName: piece ? `checkers-marble checkers-marble-${piece.player}` : undefined,
+      label: piece ? `${coord} 水波洞，${playerName}彩色玻璃珠` : `${coord} 水波洞，空位`,
+      terrainCue: '◌',
+      columnSpan: 2,
+      selected: selectedCoord === coord,
+      legalDestination: legal.some((move) => move.to === coord),
+    };
+  });
 }
 
 const reversiAdapter: GameAdapter = {
@@ -245,6 +288,55 @@ const jungleAdapter: GameAdapter = {
   moveAt: (_state, selected, position) => selected ? { from: selected, to: position } : undefined,
 };
 
-export function gameAdapterFor(gameId: 'reversi' | 'jungle'): GameAdapter {
-  return gameId === 'jungle' ? jungleAdapter : reversiAdapter;
+const checkersAdapter: GameAdapter = {
+  id: 'checkers',
+  rules: eraseRules<CheckersState, CheckersMove>(
+    'checkers',
+    checkersRules,
+    requireCheckersState,
+    (move): move is CheckersMove => isRecord(move)
+      && typeof move.from === 'string' && typeof move.to === 'string',
+  ),
+  lessons: asLessons<CheckersState>(LESSONS.checkers as readonly CheckersLesson[]),
+  evaluate: (state, perspective) => evaluateCheckers(requireCheckersState(state), perspective),
+  title: '彩虹池塘棋局',
+  boardLabel: '跳棋星形棋盤',
+  boardClassName: 'checkers-board',
+  rows: (state) => { requireCheckersState(state); return 17; },
+  cols: (state) => { requireCheckersState(state); return 13; },
+  requiresSelection: true,
+  freeMessage: '先選一顆紅色玻璃珠，再跳進亮亮的水波洞。',
+  legalMessage: '亮起來的水波洞都能到達，可以一步走，也可以連續跳。',
+  illegalMessage: '這個水波洞還到不了，換一顆玻璃珠試試看。',
+  lessonControlLabel: '看看可以到的水波洞',
+  lessonControlGlyph: '🐸',
+  lessonVoice: {
+    'lesson.checkers.pieces': '紅珠和藍珠各有十顆，目標是對面的三角池。',
+    'lesson.checkers.step': '選紅珠，再走到旁邊的一個水波洞。',
+    'lesson.checkers.mini': '跨過旁邊的棋子，還能接著跳到更遠的水波洞。',
+    'lesson.checkers.full': '把十顆玻璃珠都送進對面的三角池。',
+  },
+  turnLabel: (player) => player === 'first' ? '紅方輪到你' : '藍方輪到你',
+  stateFitsLesson: (state, lesson) => {
+    const candidate = requireCheckersState(state);
+    if (!candidate.pieces.every(({ coord }) => CHECKERS_COORDS.includes(coord))) return false;
+    if (!lesson) return true;
+    const expected = requireCheckersState(lesson.initialState);
+    return (['first', 'second'] as const).every((player) => (
+      candidate.pieces.filter((piece) => piece.player === player).length
+      === expected.pieces.filter((piece) => piece.player === player).length
+    ));
+  },
+  cells: checkersCells,
+  moveAt: (_state, selected, position) => {
+    const from = selected ? checkersCoordAt(selected) : undefined;
+    const to = checkersCoordAt(position);
+    return from && to ? { from, to } : undefined;
+  },
+};
+
+export function gameAdapterFor(gameId: 'reversi' | 'jungle' | 'checkers'): GameAdapter {
+  if (gameId === 'jungle') return jungleAdapter;
+  if (gameId === 'checkers') return checkersAdapter;
+  return reversiAdapter;
 }

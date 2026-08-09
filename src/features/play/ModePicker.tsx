@@ -4,7 +4,7 @@ import type { NpcDifficulty } from '../../core/npc/search';
 import { LESSONS, type GameLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
-  gameId?: 'reversi' | 'jungle';
+  gameId?: 'reversi' | 'jungle' | 'checkers';
   gameName: string;
   onBack: () => void;
   onStart: (
@@ -47,7 +47,9 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
   const [pendingMode, setPendingMode] = useState<PendingMode | null>(null);
 
   if (pendingMode) {
-    const jungleActivities = gameId === 'jungle' ? LESSONS.jungle : [];
+    const catalogActivities = gameId === 'jungle'
+      ? LESSONS.jungle
+      : gameId === 'checkers' ? LESSONS.checkers : [];
     return (
       <main className="mode-picker activity-picker">
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
@@ -61,9 +63,9 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           </div>
         </header>
         <section className="activity-options" aria-label={`選擇${gameName}活動`}>
-          {gameId === 'jungle' ? jungleActivities.map((lesson) => (
+          {gameId !== 'reversi' ? catalogActivities.map((lesson) => (
             <button
-              className="activity-card jungle-activity-card"
+              className={`activity-card ${gameId}-activity-card`}
               type="button"
               key={lesson.id}
               onClick={() => onStart(pendingMode.mode, pendingMode.difficulty, lesson.id)}
@@ -124,9 +126,9 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           aria-expanded={showLevels}
           onClick={() => setShowLevels(true)}
         >
-          <span aria-hidden="true">{gameId === 'jungle' ? '🦁' : '🐼'}</span>
+          <span aria-hidden="true">{gameId === 'jungle' ? '🦁' : gameId === 'checkers' ? '🐸' : '🐼'}</span>
           <strong>單人對森林夥伴</strong>
-          <small>和{gameId === 'jungle' ? '獅子' : '熊貓'}輪流下棋</small>
+          <small>和{gameId === 'jungle' ? '獅子' : gameId === 'checkers' ? '青蛙' : '熊貓'}輪流下棋</small>
         </button>
         <button
           className="mode-card"

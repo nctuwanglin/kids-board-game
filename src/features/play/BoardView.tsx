@@ -9,6 +9,7 @@ export interface BoardCellViewModel {
   readonly terrain?: 'land' | 'water' | 'trap' | 'den';
   readonly terrainOwner?: 'first' | 'second';
   readonly terrainCue?: string;
+  readonly columnSpan?: number;
   readonly selected: boolean;
   readonly legalDestination: boolean;
 }
@@ -68,6 +69,10 @@ export function BoardView({
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"
+          style={cell.columnSpan ? {
+            gridColumn: `${cell.position.col + 1} / span ${cell.columnSpan}`,
+            gridRow: cell.position.row + 1,
+          } : undefined}
           type="button"
           onClick={() => onCellPress(cell.position)}
         >
