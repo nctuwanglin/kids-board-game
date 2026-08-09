@@ -439,7 +439,7 @@ it('stores and restores free, lesson and mode contexts independently', async () 
   expect(discCounts()).toEqual(freeCounts);
 });
 
-it('exposes the 390px 48px-cell CSS contract for an 8×8 board', () => {
+it('exposes the compact-phone 48px-cell CSS contract for an 8×8 board', () => {
   render(
     <GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
   );
@@ -453,8 +453,10 @@ it('exposes the 390px 48px-cell CSS contract for an 8×8 board', () => {
     '48px',
   );
   expect(appCss).toContain('@media (min-width: 800px)');
-  expect(appCss).toContain('width: min(100%, var(--target-board-size));');
   expect(appCss).toContain('--target-board-size: calc(');
+  expect(appCss).toMatch(
+    /@media \(max-width: 479px\)[\s\S]*?\.reversi-board\.board-target-48 \{[\s\S]*?--board-border-size: 3px;[\s\S]*?width: min\(100%, var\(--target-board-size\)\);/,
+  );
 });
 
 it('changes the shake animation marker on every illegal attempt without changing state', () => {

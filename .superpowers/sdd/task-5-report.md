@@ -212,3 +212,44 @@ exit 0, no output
 3. **響應式棋盤：** 兩欄棋局延後至 800px；8×8 使用 `--target-cell-size: 48px` 計算 board border-box，在 390px viewport 搭配 3px 邊框得到 384px grid，在 768px 單欄版面仍維持相同 cell target。
 4. **Route reset：** `GameScreen` key 包含 mode 與 lesson id，production flow 在自由對局與課程間切換時會建立新 session state。
 5. **Restore safety：** saved state 與每筆 history 必須維持一致棋盤尺寸；課程另須符合 catalog board size。無效 slot 回退新棋局，其他 save slot 不受影響。
+
+---
+
+## Compact phone breakpoint review（2026-08-09）
+
+### RED
+
+新增 CSS contract，要求 compact edge-to-edge 規則涵蓋至 479px，並在同一規則中以 3px 邊框搭配 `--target-board-size`：
+
+```text
+npm test -- --run tests/components/GameScreen.test.tsx -t "compact-phone"
+Test Files  1 failed (1)
+Tests       1 failed | 25 skipped (26)
+原因：找不到 @media (max-width: 479px)，現有規則只涵蓋至 420px。
+```
+
+### GREEN 與最終驗證
+
+```text
+# 聚焦 regression
+Test Files  1 passed (1)
+Tests       1 passed | 25 skipped (26)
+
+# 完整 GameScreen component suite
+Test Files  1 passed (1)
+Tests       26 passed (26)
+
+npm test -- --run
+Test Files  6 passed (6)
+Tests       74 passed (74)
+
+npm run build
+tsc -b && vite build
+✓ 28 modules transformed
+✓ built in 251ms
+```
+
+### 自我檢視
+
+- compact rule 改為 `max-width: 479px`，421–447px 常見手機寬度不再承受 screen 與 board-panel 的雙層水平 padding。
+- 規則持續讓 board panel edge-to-edge、隱藏溢出，並以 3px 邊框產生 390px board border-box／384px grid；480px 起正常 padding 仍可容納 394px board target。

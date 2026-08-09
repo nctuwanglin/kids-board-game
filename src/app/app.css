@@ -771,7 +771,7 @@ h2 {
   75% { translate: -7px; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 479px) {
   .game-screen {
     padding-right: 0;
     padding-left: 0;
