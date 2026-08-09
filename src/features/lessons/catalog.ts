@@ -1,4 +1,10 @@
 import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
+import {
+  chessRules,
+  chessState,
+  type ChessMove,
+  type ChessState,
+} from '../../games/chess/rules';
 import { BOTTOM_CAMP, TOP_CAMP, axialDistance } from '../../games/checkers/geometry';
 import {
   checkersRules,
@@ -52,7 +58,34 @@ export type CheckersLessonId =
   | 'checkers-mini'
   | 'checkers-full';
 
-export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId;
+export type ChessLessonId =
+  | 'chess-pieces'
+  | 'chess-moves'
+  | 'chess-mini'
+  | 'chess-full';
+
+export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId | ChessLessonId;
+
+export interface ChessLesson {
+  readonly id: ChessLessonId;
+  readonly boardSize: '8×8';
+  readonly initialState: ChessState;
+  readonly goal: string;
+  readonly voiceKey: string;
+  readonly activity: {
+    readonly title: string;
+    readonly detail: string;
+    readonly pictogram: string;
+    readonly cueLabel: string;
+  };
+  readonly successPredicate: (state: ChessState) => boolean;
+  readonly successMovePredicate?: (
+    beforeState: ChessState,
+    move: ChessMove,
+    afterState: ChessState,
+  ) => boolean;
+  readonly nextLessonId?: ChessLessonId;
+}
 
 export interface CheckersLesson {
   readonly id: CheckersLessonId;
@@ -352,7 +385,75 @@ const checkersLessons: readonly CheckersLesson[] = [
   },
 ] as const;
 
+const chessPiecesState = chessRules.initialState();
+const chessMovesState = chessState('7k/7p/8/8/8/8/PP1R4/7K w - - 0 1');
+const chessMiniState = chessState('7k/6pp/8/8/8/8/PP1Q4/7K w - - 0 1');
+const chessFullState = chessRules.initialState();
+
+const chessLessons: readonly ChessLesson[] = [
+  {
+    id: 'chess-pieces',
+    boardSize: '8×8',
+    initialState: chessPiecesState,
+    goal: '認識小兵、城堡、騎士、主教、皇后和國王',
+    voiceKey: 'lesson.chess.pieces',
+    activity: {
+      title: '城堡棋子認識站',
+      detail: '用圖形找到六種城堡角色',
+      pictogram: '♙ ♖ ♘ ♗ ♕ ♔',
+      cueLabel: '六種西洋棋子圖',
+    },
+    successPredicate: (state) => state.fen !== chessPiecesState.fen,
+    nextLessonId: 'chess-moves',
+  },
+  {
+    id: 'chess-moves',
+    boardSize: '8×8',
+    initialState: chessMovesState,
+    goal: '選一個角色，走到亮起來的城堡石板',
+    voiceKey: 'lesson.chess.moves',
+    activity: {
+      title: '六種走法小教室',
+      detail: '比較直走、斜走和騎士跳躍',
+      pictogram: '↕ ↗ ⤴',
+      cueLabel: '西洋棋走法圖',
+    },
+    successPredicate: (state) => state.fen !== chessMovesState.fen,
+    nextLessonId: 'chess-mini',
+  },
+  {
+    id: 'chess-mini',
+    boardSize: '8×8',
+    initialState: chessMiniState,
+    goal: '守護自己的國王，找機會將軍',
+    voiceKey: 'lesson.chess.mini',
+    activity: {
+      title: '守護國王迷你局',
+      detail: '用少量棋子練習保護與將軍',
+      pictogram: '♔ 🛡 ♚',
+      cueLabel: '守護國王圖',
+    },
+    successPredicate: (state) => chessRules.result(state).status !== 'playing',
+    nextLessonId: 'chess-full',
+  },
+  {
+    id: 'chess-full',
+    boardSize: '8×8',
+    initialState: chessFullState,
+    goal: '完成一局完整西洋棋',
+    voiceKey: 'lesson.chess.full',
+    activity: {
+      title: '8×8 完整對局',
+      detail: '帶領完整城堡隊伍守護國王',
+      pictogram: '♜♞♝♛♚♟',
+      cueLabel: '完整西洋棋盤圖',
+    },
+    successPredicate: (state) => chessRules.result(state).status !== 'playing',
+  },
+] as const;
+
 export const LESSONS = {
+  chess: chessLessons,
   reversi: reversiLessons,
   jungle: jungleLessons,
   checkers: checkersLessons,

@@ -12,10 +12,12 @@ import { loadAppData, saveAppData, type SaveResult, type StorageAdapter } from '
 import type { GameLessonId } from '../lessons/catalog';
 import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
+import { CompactChessView } from './CompactChessView';
 import { gameAdapterFor, type GameAdapter, type PlayLesson } from './gameAdapters';
+import type { ChessPromotion } from '../../games/chess/rules';
 
 export interface GameScreenProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers';
+  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess';
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
@@ -48,6 +50,21 @@ interface CompletedMove {
   readonly move: unknown;
   readonly afterState: unknown;
 }
+
+interface PendingPromotion {
+  readonly moves: readonly unknown[];
+}
+
+const PROMOTION_CHOICES: readonly {
+  readonly promotion: ChessPromotion;
+  readonly label: string;
+  readonly glyph: string;
+}[] = [
+  { promotion: 'q', label: '升變成皇后', glyph: '♕' },
+  { promotion: 'r', label: '升變成城堡', glyph: '♖' },
+  { promotion: 'b', label: '升變成主教', glyph: '♗' },
+  { promotion: 'n', label: '升變成騎士', glyph: '♘' },
+];
 
 function lessonSucceeded(
   lesson: PlayLesson,
@@ -168,6 +185,10 @@ export function GameScreen({
   const [compactCheckers, setCompactCheckers] = useState(
     () => gameId === 'checkers' && typeof window !== 'undefined' && window.innerWidth < 624,
   );
+  const [compactChess, setCompactChess] = useState(
+    () => gameId === 'chess' && typeof window !== 'undefined' && window.innerWidth < 390,
+  );
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [rotateTwoPlayerBoard] = useState(
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
@@ -192,6 +213,13 @@ export function GameScreen({
   useEffect(() => {
     if (gameId !== 'checkers') return undefined;
     const updateWidth = () => setCompactCheckers(window.innerWidth < 624);
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [gameId]);
+
+  useEffect(() => {
+    if (gameId !== 'chess') return undefined;
+    const updateWidth = () => setCompactChess(window.innerWidth < 390);
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
   }, [gameId]);
@@ -241,30 +269,13 @@ export function GameScreen({
     setMessage(adapter.illegalMessage);
   };
 
-  const handleCellPress = (position: Position) => {
-    if (gameFinished || jungleTooNarrow) return;
-    if (adapter.requiresSelection
-      && adapter.rules.playerAt(session.state, position) === currentPlayer) {
-      const nextSession = selectPosition(session, position);
-      setSession(nextSession);
-      setShowLegalMoves(nextSession.selected !== null);
-      setShakeMarker(0);
-      setMessage(nextSession.selected
-        ? legalMessageFor(adapter, currentPlayer)
-        : freeMessageFor(adapter, currentPlayer));
-      return;
-    }
-
-    const move = adapter.moveAt(session.state, session.selected, position);
-    if (move === undefined) {
-      rejectMove();
-      return;
-    }
+  const completeMove = (move: unknown) => {
     const result = playMove(session, move);
     if (!result.accepted) {
       rejectMove();
       return;
     }
+    setPendingPromotion(null);
     setShakeMarker(0);
     const completedMove = {
       beforeState: session.state,
@@ -278,16 +289,48 @@ export function GameScreen({
       setShowHandoff(false);
     }
     setShowLegalMoves(!lesson);
+    const statusMessage = adapter.statusMessage?.(result.session.state);
     setMessage(lesson && lessonSucceeded(lesson, result.session.state, completedMove)
       ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
-      : '換另一位小棋手囉。');
+      : statusMessage ?? '換另一位小棋手囉。');
     save(result.session, completedMove);
+  };
+
+  const handleCellPress = (position: Position) => {
+    if (gameFinished || jungleTooNarrow || pendingPromotion) return;
+    if (adapter.requiresSelection
+      && adapter.rules.playerAt(session.state, position) === currentPlayer) {
+      const nextSession = selectPosition(session, position);
+      setSession(nextSession);
+      setShowLegalMoves(nextSession.selected !== null);
+      setShakeMarker(0);
+      setMessage(nextSession.selected
+        ? legalMessageFor(adapter, currentPlayer)
+        : freeMessageFor(adapter, currentPlayer));
+      return;
+    }
+
+    const candidates = adapter.moveCandidatesAt?.(session.state, session.selected, position)
+      ?? [adapter.moveAt(session.state, session.selected, position)]
+        .filter((move) => move !== undefined);
+    if (candidates.length === 0) {
+      rejectMove();
+      return;
+    }
+    if (candidates.length > 1 && adapter.promotionForMove
+      && candidates.every((move) => adapter.promotionForMove?.(move) !== undefined)) {
+      setPendingPromotion({ moves: candidates });
+      setMessage('小兵抵達城堡頂端！請選一位新夥伴。');
+      return;
+    }
+    completeMove(candidates[0]);
   };
 
   const handleUndo = () => {
     const nextSession = undoTurn(session);
     setSession(nextSession);
     setShakeMarker(0);
+    setPendingPromotion(null);
     setShowLegalMoves(true);
     setMessage(legalMessageFor(adapter, adapter.rules.currentPlayer(nextSession.state)));
     save(nextSession);
@@ -296,6 +339,8 @@ export function GameScreen({
   const handleHint = () => {
     setShakeMarker(0);
     setShowLegalMoves(true);
+    const hintPosition = adapter.hintPosition?.(session.state);
+    if (hintPosition) setSession(selectPosition(session, hintPosition));
     setMessage(legalMessageFor(adapter, currentPlayer));
     const data = loadAppData(storage).data;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
@@ -308,6 +353,7 @@ export function GameScreen({
     const nextSession = makeSession(adapter, mode, initialLesson);
     setSession(nextSession);
     setPaused(false);
+    setPendingPromotion(null);
     setShakeMarker(0);
     setShowLegalMoves(!lesson);
     setMessage(lesson
@@ -364,19 +410,27 @@ export function GameScreen({
             <CompactCheckersView
               cells={adapter.cells(session, showLegalMoves)}
               currentPlayer={currentPlayer}
-              disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
+              onPositionPress={handleCellPress}
+            />
+          ) : compactChess ? (
+            <CompactChessView
+              cells={adapter.cells(session, showLegalMoves)}
+              currentPlayer={currentPlayer}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
               onPositionPress={handleCellPress}
             />
           ) : <BoardView
             cells={adapter.cells(session, showLegalMoves)}
-            disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+            disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
             rotated={mode === 'local-two-player' && rotateTwoPlayerBoard && currentPlayer === 'second'}
             size={adapter.cols(session.state)}
             rows={adapter.rows(session.state)}
             cols={adapter.cols(session.state)}
             boardLabel={adapter.boardLabel}
             boardClassName={adapter.boardClassName}
-            target48={adapter.id === 'jungle' || adapter.id === 'checkers' || adapter.cols(session.state) === 8}
+            target48={adapter.id === 'jungle' || adapter.id === 'checkers'
+              || adapter.id === 'chess' || adapter.cols(session.state) === 8}
             shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
           />}
@@ -409,7 +463,9 @@ export function GameScreen({
               ? session.result.winner === 'first' ? '綠方' : '金方'
               : adapter.id === 'checkers'
                 ? session.result.winner === 'first' ? '紅方' : '藍方'
-                : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
+                : adapter.id === 'chess'
+                  ? session.result.winner === 'first' ? '白方' : '黑方'
+                  : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
           <button type="button" onClick={handleRestart}>再玩一次</button>
           <button type="button" onClick={onExit}>回森林地圖</button>
         </section>
@@ -423,6 +479,38 @@ export function GameScreen({
             <button type="button" onClick={() => setPaused(false)}>繼續玩</button>
             <button type="button" onClick={handleRestart}>重新開始</button>
             <button type="button" onClick={onExit}>回森林地圖</button>
+          </div>
+        </section>
+      )}
+      {pendingPromotion && (
+        <section
+          aria-label="選擇升變棋子"
+          aria-modal="true"
+          className="promotion-layer"
+          role="dialog"
+        >
+          <div className="promotion-card">
+            <span aria-hidden="true" className="promotion-owl">🦉</span>
+            <h2>小兵要變成哪一位夥伴？</h2>
+            <div className="promotion-choices">
+              {PROMOTION_CHOICES.map((choice) => {
+                const move = pendingPromotion.moves.find((candidate) => (
+                  adapter.promotionForMove?.(candidate) === choice.promotion
+                ));
+                return (
+                  <button
+                    aria-label={choice.label}
+                    data-target-size="48px"
+                    key={choice.promotion}
+                    type="button"
+                    onClick={() => move !== undefined && completeMove(move)}
+                  >
+                    <span aria-hidden="true">{choice.glyph}</span>
+                    <strong>{choice.label.replace('升變成', '')}</strong>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}

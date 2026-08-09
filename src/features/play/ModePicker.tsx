@@ -4,7 +4,7 @@ import type { NpcDifficulty } from '../../core/npc/search';
 import { LESSONS, type GameLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers';
+  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess';
   gameName: string;
   onBack: () => void;
   onStart: (
@@ -49,7 +49,8 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
   if (pendingMode) {
     const catalogActivities = gameId === 'jungle'
       ? LESSONS.jungle
-      : gameId === 'checkers' ? LESSONS.checkers : [];
+      : gameId === 'checkers' ? LESSONS.checkers
+        : gameId === 'chess' ? LESSONS.chess : [];
     return (
       <main className="mode-picker activity-picker">
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
@@ -63,24 +64,41 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           </div>
         </header>
         <section className="activity-options" aria-label={`選擇${gameName}活動`}>
-          {gameId !== 'reversi' ? catalogActivities.map((lesson) => (
-            <button
-              className={`activity-card ${gameId}-activity-card`}
-              type="button"
-              key={lesson.id}
-              onClick={() => onStart(pendingMode.mode, pendingMode.difficulty, lesson.id)}
-            >
-              <span
-                aria-label={lesson.activity.cueLabel}
-                className={`activity-signature activity-signature--${lesson.id}`}
-                role="img"
-              >
-                {lesson.activity.pictogram}
-              </span>
-              <strong>{lesson.activity.title}</strong>
-              <small>{lesson.activity.detail}</small>
-            </button>
-          )) : (
+          {gameId !== 'reversi' ? (
+            <>
+              {catalogActivities.map((lesson) => (
+                <button
+                  className={`activity-card ${gameId}-activity-card`}
+                  type="button"
+                  key={lesson.id}
+                  onClick={() => onStart(pendingMode.mode, pendingMode.difficulty, lesson.id)}
+                >
+                  <span
+                    aria-label={lesson.activity.cueLabel}
+                    className={`activity-signature activity-signature--${lesson.id}`}
+                    role="img"
+                  >
+                    {lesson.activity.pictogram}
+                  </span>
+                  <strong>{lesson.activity.title}</strong>
+                  <small>{lesson.activity.detail}</small>
+                </button>
+              ))}
+              {gameId === 'chess' && (
+                <button
+                  className="activity-card chess-activity-card"
+                  type="button"
+                  onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
+                >
+                  <span aria-label="自由西洋棋盤圖" className="activity-signature" role="img">
+                    ♙ ◇ ♟
+                  </span>
+                  <strong>8×8 自由對局</strong>
+                  <small>不帶任務，自由完成一局標準西洋棋</small>
+                </button>
+              )}
+            </>
+          ) : (
             <>
               <button
                 className="activity-card"
@@ -126,9 +144,11 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           aria-expanded={showLevels}
           onClick={() => setShowLevels(true)}
         >
-          <span aria-hidden="true">{gameId === 'jungle' ? '🦁' : gameId === 'checkers' ? '🐸' : '🐼'}</span>
+          <span aria-hidden="true">{gameId === 'jungle' ? '🦁'
+            : gameId === 'checkers' ? '🐸' : gameId === 'chess' ? '🦉' : '🐼'}</span>
           <strong>單人對森林夥伴</strong>
-          <small>和{gameId === 'jungle' ? '獅子' : gameId === 'checkers' ? '青蛙' : '熊貓'}輪流下棋</small>
+          <small>和{gameId === 'jungle' ? '獅子'
+            : gameId === 'checkers' ? '青蛙' : gameId === 'chess' ? '貓頭鷹' : '熊貓'}輪流下棋</small>
         </button>
         <button
           className="mode-card"

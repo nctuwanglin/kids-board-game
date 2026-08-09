@@ -135,12 +135,12 @@ describe('game registry', () => {
   it('returns a registered rules object and rejects duplicates', () => {
     const rules = makeLineGameRules();
 
-    registerGame('chess', rules);
+    registerGame('xiangqi', rules);
 
-    expect(getGameRules('chess')).toBe(rules);
-    expectTypeOf(getGameRules('chess')).toEqualTypeOf<GameRules<unknown, unknown> | undefined>();
+    expect(getGameRules('xiangqi')).toBe(rules);
+    expectTypeOf(getGameRules('xiangqi')).toEqualTypeOf<GameRules<unknown, unknown> | undefined>();
     // @ts-expect-error Dynamic registry lookup cannot select arbitrary state and move types.
-    getGameRules<WrongState, WrongMove>('chess');
-    expect(() => registerGame('chess', rules)).toThrow('Game already registered: chess');
+    getGameRules<WrongState, WrongMove>('xiangqi');
+    expect(() => registerGame('xiangqi', rules)).toThrow('Game already registered: xiangqi');
   });
 });

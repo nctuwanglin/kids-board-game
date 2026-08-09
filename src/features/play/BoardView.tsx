@@ -5,7 +5,12 @@ export interface BoardCellViewModel {
   readonly piece: 'black' | 'white' | null;
   readonly pieceGlyph?: string;
   readonly pieceClassName?: string;
+  readonly pieceSideCue?: string;
   readonly label?: string;
+  readonly legalLabel?: string;
+  readonly captureDestination?: boolean;
+  readonly checkedKing?: boolean;
+  readonly squareShade?: 'light' | 'dark';
   readonly terrain?: 'land' | 'water' | 'trap' | 'den';
   readonly terrainOwner?: 'first' | 'second';
   readonly terrainCue?: string;
@@ -29,7 +34,7 @@ interface BoardViewProps {
 }
 
 function cellLabel(cell: BoardCellViewModel): string {
-  if (cell.legalDestination) return '可以走到這裡';
+  if (cell.legalDestination) return cell.legalLabel ?? '可以走到這裡';
   if (cell.label) return cell.label;
   const place = `第 ${cell.position.row + 1} 列第 ${cell.position.col + 1} 格`;
   if (cell.piece === 'black') return `${place}，黑棋`;
@@ -65,7 +70,7 @@ export function BoardView({
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.legalDestination ? ' legal-cell' : ''}`}
+          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"
@@ -81,7 +86,10 @@ export function BoardView({
             <span aria-hidden="true" className={`disc disc-${cell.piece}`} />
           )}
           {cell.pieceGlyph && (
-            <span aria-hidden="true" className={cell.pieceClassName}>{cell.pieceGlyph}</span>
+            <span aria-hidden="true" className={cell.pieceClassName}>
+              <span className="piece-glyph">{cell.pieceGlyph}</span>
+              {cell.pieceSideCue && <span className="side-cue">{cell.pieceSideCue}</span>}
+            </span>
           )}
           {cell.legalDestination && <span aria-hidden="true" className="forest-berry">●</span>}
         </button>

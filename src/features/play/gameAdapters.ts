@@ -1,6 +1,6 @@
 import type { GameSession } from '../../core/game/session';
 import type { GameId, GameRules, Player, Position } from '../../core/game/types';
-import type { CheckersLesson, JungleLesson, ReversiLesson } from '../lessons/catalog';
+import type { ChessLesson, CheckersLesson, JungleLesson, ReversiLesson } from '../lessons/catalog';
 import { LESSONS } from '../lessons/catalog';
 import { evaluateCheckers } from '../../games/checkers/evaluate';
 import { CHECKERS_COORDS, toScreenPosition } from '../../games/checkers/geometry';
@@ -20,6 +20,17 @@ import {
 } from '../../games/jungle/rules';
 import { evaluateReversi } from '../../games/reversi/evaluate';
 import { reversiRules, type ReversiMove, type ReversiState } from '../../games/reversi/rules';
+import { evaluateChess } from '../../games/chess/evaluate';
+import {
+  chessBoardPieces,
+  chessRules,
+  chessStatus,
+  positionToSquare,
+  squareToPosition,
+  type ChessMove,
+  type ChessPromotion,
+  type ChessState,
+} from '../../games/chess/rules';
 import type { BoardCellViewModel } from './BoardView';
 
 export interface PlayLesson {
@@ -36,7 +47,7 @@ export interface PlayLesson {
 }
 
 export interface GameAdapter {
-  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers'>;
+  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers' | 'chess'>;
   readonly rules: GameRules<unknown, unknown>;
   readonly lessons: readonly PlayLesson[];
   readonly evaluate: (state: unknown, perspective: Player) => number;
@@ -55,13 +66,30 @@ export interface GameAdapter {
   readonly lessonControlGlyph: string;
   readonly lessonVoice: Readonly<Record<string, string>>;
   readonly turnLabel: (player: Player) => string;
+  readonly statusMessage?: (state: unknown) => string | undefined;
+  readonly hintPosition?: (state: unknown) => Position | undefined;
   readonly stateFitsLesson: (state: unknown, lesson?: PlayLesson) => boolean;
   readonly cells: (
     session: GameSession<unknown, unknown>,
     showLegalMoves: boolean,
   ) => readonly BoardCellViewModel[];
   readonly moveAt: (state: unknown, selected: Position | null, position: Position) => unknown | undefined;
+  readonly moveCandidatesAt?: (
+    state: unknown,
+    selected: Position | null,
+    position: Position,
+  ) => readonly unknown[];
+  readonly promotionForMove?: (move: unknown) => ChessPromotion | undefined;
 }
+
+const CHESS_VIEW = {
+  p: { white: '♙', black: '♟', name: '小兵' },
+  r: { white: '♖', black: '♜', name: '城堡' },
+  n: { white: '♘', black: '♞', name: '騎士' },
+  b: { white: '♗', black: '♝', name: '主教' },
+  q: { white: '♕', black: '♛', name: '皇后' },
+  k: { white: '♔', black: '♚', name: '國王' },
+} as const;
 
 const ANIMAL_VIEW: Readonly<Record<Animal, { glyph: string; name: string }>> = {
   rat: { glyph: '鼠', name: '老鼠' },
@@ -92,7 +120,7 @@ function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
 }
 
 function makeStateRequirement<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers',
+  id: 'reversi' | 'jungle' | 'checkers' | 'chess',
   rules: GameRules<S, M>,
 ): (state: unknown) => S {
   return (state) => {
@@ -102,7 +130,7 @@ function makeStateRequirement<S, M>(
 }
 
 function eraseRules<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers',
+  id: 'reversi' | 'jungle' | 'checkers' | 'chess',
   rules: GameRules<S, M>,
   requireState: (state: unknown) => S,
   isMove: (value: unknown) => value is M,
@@ -132,6 +160,7 @@ function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: str
 const requireReversiState = makeStateRequirement('reversi', reversiRules);
 const requireJungleState = makeStateRequirement('jungle', jungleRules);
 const requireCheckersState = makeStateRequirement('checkers', checkersRules);
+const requireChessState = makeStateRequirement('chess', chessRules);
 
 function samePosition(a: Position, b: Position): boolean {
   return a.row === b.row && a.col === b.col;
@@ -216,6 +245,44 @@ function checkersCells(
       columnSpan: 2,
       selected: selectedCoord === coord,
       legalDestination: legal.some((move) => move.to === coord),
+    };
+  });
+}
+
+function chessCells(
+  session: GameSession<unknown, unknown>,
+  showLegalMoves: boolean,
+): readonly BoardCellViewModel[] {
+  const state = requireChessState(session.state);
+  const pieces = chessBoardPieces(state);
+  const selectedSquare = session.selected ? positionToSquare(session.selected) : undefined;
+  const legal = showLegalMoves && selectedSquare
+    ? chessRules.legalMoves(state).filter((move) => move.from === selectedSquare)
+    : [];
+  const status = chessStatus(state);
+  return Array.from({ length: 64 }, (_, index) => {
+    const position = { row: Math.floor(index / 8), col: index % 8 };
+    const square = positionToSquare(position)!;
+    const piece = pieces.find((candidate) => candidate.square === square);
+    const view = piece ? CHESS_VIEW[piece.type] : undefined;
+    const player = piece?.color === 'w' ? 'first' : 'second';
+    const sideName = player === 'first' ? '白方' : '黑方';
+    const legalMoves = legal.filter((move) => move.to === square);
+    const isCapture = legalMoves.length > 0 && piece !== undefined;
+    return {
+      position,
+      piece: null,
+      pieceGlyph: view ? (piece?.color === 'w' ? view.white : view.black) : undefined,
+      pieceClassName: piece ? `chess-piece chess-piece-${player}` : undefined,
+      pieceSideCue: piece ? (player === 'first' ? '△' : '●') : undefined,
+      label: piece ? `${square}，${sideName}${view?.name}棋` : `${square}，空格`,
+      legalLabel: `可以走到這裡，${square}${piece ? `，吃掉${sideName}${view?.name}棋` : ' 空格'}`,
+      selected: selectedSquare === square,
+      legalDestination: legalMoves.length > 0,
+      captureDestination: isCapture,
+      checkedKing: (status === 'check' || status === 'checkmate')
+        && piece?.type === 'k' && player === chessRules.currentPlayer(state),
+      squareShade: (position.row + position.col) % 2 === 0 ? 'light' : 'dark',
     };
   });
 }
@@ -343,7 +410,84 @@ const checkersAdapter: GameAdapter = {
   },
 };
 
-export function gameAdapterFor(gameId: 'reversi' | 'jungle' | 'checkers'): GameAdapter {
+const chessAdapter: GameAdapter = {
+  id: 'chess',
+  rules: eraseRules<ChessState, ChessMove>(
+    'chess',
+    chessRules,
+    requireChessState,
+    (move): move is ChessMove => isRecord(move)
+      && typeof move.from === 'string' && typeof move.to === 'string'
+      && (move.promotion === undefined
+        || move.promotion === 'q' || move.promotion === 'r'
+        || move.promotion === 'b' || move.promotion === 'n'),
+  ),
+  lessons: asLessons<ChessState>(LESSONS.chess as readonly ChessLesson[]),
+  evaluate: (state, perspective) => evaluateChess(requireChessState(state), perspective),
+  title: '城堡山谷棋局',
+  boardLabel: '西洋棋城堡棋盤',
+  boardClassName: 'chess-board',
+  rows: (state) => { requireChessState(state); return 8; },
+  cols: (state) => { requireChessState(state); return 8; },
+  requiresSelection: true,
+  freeMessage: '先選一位白方城堡夥伴，再走到亮起來的石板。',
+  legalMessage: '亮石板是合法落點，帶劍外框代表可以吃棋。',
+  freeMessageForPlayer: (player) => (
+    `先選一位${player === 'first' ? '白方△' : '黑方●'}城堡夥伴，再走到亮起來的石板。`
+  ),
+  legalMessageForPlayer: (player) => (
+    `${player === 'first' ? '白方△' : '黑方●'}可以走到亮石板，帶劍外框代表可以吃棋。`
+  ),
+  illegalMessage: '這一步會讓國王遇到危險，請看看亮起來的石板。',
+  lessonControlLabel: '看看合法的城堡石板',
+  lessonControlGlyph: '🦉',
+  lessonVoice: {
+    'lesson.chess.pieces': '看看六種不同形狀，每一位城堡夥伴都有自己的走法。',
+    'lesson.chess.moves': '選一位夥伴，再找亮起來的石板。',
+    'lesson.chess.mini': '先守護國王，再找機會向對方國王將軍。',
+    'lesson.chess.full': '帶領完整城堡隊伍，讓對方國王無路可走。',
+  },
+  turnLabel: (player) => player === 'first' ? '白方輪到你' : '黑方輪到你',
+  statusMessage: (state) => {
+    const status = chessStatus(requireChessState(state));
+    return status === 'check' ? '國王被將軍了！只走能保護國王的亮石板。' : undefined;
+  },
+  hintPosition: (state) => {
+    const move = chessRules.legalMoves(requireChessState(state))[0];
+    return move ? squareToPosition(move.from) : undefined;
+  },
+  stateFitsLesson: (state) => {
+    requireChessState(state);
+    return true;
+  },
+  cells: chessCells,
+  moveAt: (state, selected, position) => {
+    if (!selected) return undefined;
+    const from = positionToSquare(selected);
+    const to = positionToSquare(position);
+    if (!from || !to) return undefined;
+    const moves = chessRules.legalMoves(requireChessState(state)).filter((move) => (
+      move.from === from && move.to === to
+    ));
+    return moves.length === 1 ? moves[0] : undefined;
+  },
+  moveCandidatesAt: (state, selected, position) => {
+    if (!selected) return [];
+    const from = positionToSquare(selected);
+    const to = positionToSquare(position);
+    if (!from || !to) return [];
+    return chessRules.legalMoves(requireChessState(state)).filter((move) => (
+      move.from === from && move.to === to
+    ));
+  },
+  promotionForMove: (move) => isRecord(move) && (
+    move.promotion === 'q' || move.promotion === 'r'
+    || move.promotion === 'b' || move.promotion === 'n'
+  ) ? move.promotion : undefined,
+};
+
+export function gameAdapterFor(gameId: 'reversi' | 'jungle' | 'checkers' | 'chess'): GameAdapter {
+  if (gameId === 'chess') return chessAdapter;
   if (gameId === 'jungle') return jungleAdapter;
   if (gameId === 'checkers') return checkersAdapter;
   return reversiAdapter;
