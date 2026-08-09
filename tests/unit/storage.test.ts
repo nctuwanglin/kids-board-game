@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLEAR_APP_DATA_CONFIRMATION,
   clearAppData,
   loadAppData,
   saveAppData,
@@ -10,6 +11,8 @@ import type { AppDataV1 } from '../../src/core/storage/schema';
 const STORAGE_KEY = 'qiqi-forest:v1';
 
 class MemoryStorage implements StorageAdapter {
+  removeCalls = 0;
+
   constructor(private value: string | null = null) {}
 
   getItem(key: string): string | null {
@@ -21,7 +24,10 @@ class MemoryStorage implements StorageAdapter {
   }
 
   removeItem(key: string): void {
-    if (key === STORAGE_KEY) this.value = null;
+    if (key === STORAGE_KEY) {
+      this.removeCalls += 1;
+      this.value = null;
+    }
   }
 
   raw(): string | null {
@@ -97,6 +103,64 @@ describe('local app data storage', () => {
     expect(storage.raw()).toBe(JSON.stringify({ version: 2 }));
   });
 
+  it('salvages independently valid fields from malformed V1 data', () => {
+    const source = {
+      version: 1,
+      child: { nickname: '小兔', avatar: 'fox' },
+      settings: { sound: false, voice: 'loud', npcDifficulty: 'expert' },
+      progress: {
+        chess: { completedLessons: ['chess-piece-intro'], hintCount: 3 },
+        jungle: { completedLessons: ['jungle-intro'], hintCount: -1 },
+      },
+      savedGames: { chess: { board: 'saved' }, jungle: null },
+      rewards: {
+        unlocked: ['acorn-sticker', 42],
+        placements: {
+          'acorn-sticker': { x: 20, y: 45 },
+          broken: { x: 'left', y: 10 },
+        },
+      },
+    };
+    const storage = new MemoryStorage(JSON.stringify(source));
+
+    const result = loadAppData(storage);
+
+    expect(result.warning).toBe('corrupt-data');
+    expect(result.data.child).toEqual({ nickname: '小兔', avatar: 'rabbit' });
+    expect(result.data.settings).toMatchObject({ sound: false, npcDifficulty: 'expert' });
+    expect(result.data.progress).toEqual({
+      chess: { completedLessons: ['chess-piece-intro'], hintCount: 3 },
+    });
+    expect(result.data.savedGames).toEqual({ chess: { board: 'saved' }, jungle: null });
+    expect(result.data.rewards).toEqual({
+      unlocked: ['acorn-sticker'],
+      placements: { 'acorn-sticker': { x: 20, y: 45 } },
+    });
+    expect(storage.raw()).toBe(JSON.stringify(source));
+  });
+
+  it('salvages valid data from a foreign version without overwriting its raw value', () => {
+    const source = {
+      version: 2,
+      child: { nickname: '森林兔', avatar: 'rabbit' },
+      settings: { moveHints: false, restReminderMinutes: 0 },
+      progress: { chess: { completedLessons: ['chess-piece-intro'], hintCount: 1 } },
+      savedGames: { chess: { board: 'future-save' } },
+      rewards: { unlocked: ['leaf-sticker'], placements: {} },
+    };
+    const storage = new MemoryStorage(JSON.stringify(source));
+
+    const result = loadAppData(storage);
+
+    expect(result.warning).toBe('unsupported-version');
+    expect(result.data.child.nickname).toBe('森林兔');
+    expect(result.data.settings).toMatchObject({ moveHints: false, restReminderMinutes: 0 });
+    expect(result.data.progress.chess).toEqual({ completedLessons: ['chess-piece-intro'], hintCount: 1 });
+    expect(result.data.savedGames).toEqual({ chess: { board: 'future-save' } });
+    expect(result.data.rewards.unlocked).toEqual(['leaf-sticker']);
+    expect(storage.raw()).toBe(JSON.stringify(source));
+  });
+
   it('keeps an in-memory copy when browser storage throws', () => {
     const data = makeAppData();
 
@@ -104,14 +168,25 @@ describe('local app data storage', () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('Expected a storage failure');
+    expect(result.code).toBe('storage-unavailable');
     expect(result.reason).toBe('storage-unavailable');
+    expect(result.message).toBe('遊戲可以繼續，但目前無法保存。');
     expect(result.memoryCopy).toEqual(data);
   });
 
-  it('clears the stored application data and confirms the result', () => {
+  it('requires explicit confirmation before clearing stored application data', () => {
     const storage = new MemoryStorage(JSON.stringify(makeAppData()));
 
-    expect(clearAppData(storage)).toEqual({ ok: true });
+    expect(clearAppData(storage)).toEqual({ ok: false, reason: 'confirmation-required' });
+    expect(storage.removeCalls).toBe(0);
+    expect(storage.raw()).not.toBeNull();
+  });
+
+  it('clears the stored application data after exact confirmation', () => {
+    const storage = new MemoryStorage(JSON.stringify(makeAppData()));
+
+    expect(clearAppData(storage, CLEAR_APP_DATA_CONFIRMATION)).toEqual({ ok: true });
+    expect(storage.removeCalls).toBe(1);
     expect(storage.raw()).toBeNull();
   });
 });

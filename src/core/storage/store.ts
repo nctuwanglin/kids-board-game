@@ -1,11 +1,13 @@
 import {
   APP_DATA_VERSION,
   createDefaultAppData,
+  recoverAppDataV1,
   validateAppDataV1,
   type AppDataV1,
 } from './schema';
 
 export const APP_DATA_STORAGE_KEY = 'qiqi-forest:v1';
+export const CLEAR_APP_DATA_CONFIRMATION = '確認清除且無法復原' as const;
 
 export interface StorageAdapter {
   getItem(key: string): string | null;
@@ -15,7 +17,13 @@ export interface StorageAdapter {
 
 export type SaveResult =
   | { ok: true }
-  | { ok: false; reason: 'storage-unavailable'; memoryCopy: AppDataV1 };
+  | {
+    ok: false;
+    code: 'storage-unavailable';
+    reason: 'storage-unavailable';
+    message: '遊戲可以繼續，但目前無法保存。';
+    memoryCopy: AppDataV1;
+  };
 
 export type LoadResult = {
   data: AppDataV1;
@@ -24,7 +32,7 @@ export type LoadResult = {
 
 export type ClearResult =
   | { ok: true }
-  | { ok: false; reason: 'storage-unavailable' };
+  | { ok: false; reason: 'confirmation-required' | 'storage-unavailable' };
 
 export function loadAppData(storage: StorageAdapter): LoadResult {
   let raw: string | null;
@@ -43,14 +51,13 @@ export function loadAppData(storage: StorageAdapter): LoadResult {
     return { data: createDefaultAppData(), warning: 'corrupt-data' };
   }
 
-  if (hasUnsupportedVersion(parsed)) {
-    return { data: createDefaultAppData(), warning: 'unsupported-version' };
-  }
-
   const data = validateAppDataV1(parsed);
-  return data
-    ? { data }
-    : { data: createDefaultAppData(), warning: 'corrupt-data' };
+  if (data) return { data };
+
+  return {
+    data: recoverAppDataV1(parsed),
+    warning: hasUnsupportedVersion(parsed) ? 'unsupported-version' : 'corrupt-data',
+  };
 }
 
 export function saveAppData(storage: StorageAdapter, data: AppDataV1): SaveResult {
@@ -58,11 +65,21 @@ export function saveAppData(storage: StorageAdapter, data: AppDataV1): SaveResul
     storage.setItem(APP_DATA_STORAGE_KEY, JSON.stringify(data));
     return { ok: true };
   } catch {
-    return { ok: false, reason: 'storage-unavailable', memoryCopy: data };
+    return {
+      ok: false,
+      code: 'storage-unavailable',
+      reason: 'storage-unavailable',
+      message: '遊戲可以繼續，但目前無法保存。',
+      memoryCopy: data,
+    };
   }
 }
 
-export function clearAppData(storage: StorageAdapter): ClearResult {
+export function clearAppData(storage: StorageAdapter, confirmation?: string): ClearResult {
+  if (confirmation !== CLEAR_APP_DATA_CONFIRMATION) {
+    return { ok: false, reason: 'confirmation-required' };
+  }
+
   try {
     storage.removeItem(APP_DATA_STORAGE_KEY);
     return { ok: true };

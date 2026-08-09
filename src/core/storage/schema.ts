@@ -71,6 +71,65 @@ export function validateAppDataV1(value: unknown): AppDataV1 | undefined {
   };
 }
 
+export function recoverAppDataV1(value: unknown): AppDataV1 {
+  const data = createDefaultAppData();
+  if (!isRecord(value)) return data;
+
+  copyChild(value.child, data);
+  copySettings(value.settings, data);
+  copyProgress(value.progress, data);
+  copySavedGames(value.savedGames, data);
+  copyRewards(value.rewards, data);
+  return data;
+}
+
+function copyChild(value: unknown, target: AppDataV1): void {
+  if (!isRecord(value)) return;
+  if (typeof value.nickname === 'string') target.child.nickname = value.nickname;
+  if (value.avatar === 'rabbit') target.child.avatar = 'rabbit';
+}
+
+function copySettings(value: unknown, target: AppDataV1): void {
+  if (!isRecord(value)) return;
+  if (isDifficulty(value.npcDifficulty)) target.settings.npcDifficulty = value.npcDifficulty;
+  if (typeof value.voice === 'boolean') target.settings.voice = value.voice;
+  if (typeof value.sound === 'boolean') target.settings.sound = value.sound;
+  if (typeof value.moveHints === 'boolean') target.settings.moveHints = value.moveHints;
+  if (value.restReminderMinutes === 0 || value.restReminderMinutes === 15) {
+    target.settings.restReminderMinutes = value.restReminderMinutes;
+  }
+  if (typeof value.rotateTwoPlayerBoard === 'boolean') {
+    target.settings.rotateTwoPlayerBoard = value.rotateTwoPlayerBoard;
+  }
+}
+
+function copyProgress(value: unknown, target: AppDataV1): void {
+  if (!isRecord(value)) return;
+  for (const [gameId, entry] of Object.entries(value)) {
+    if (!isRecord(entry) || !isStringArray(entry.completedLessons) || !isNonNegativeNumber(entry.hintCount)) {
+      continue;
+    }
+    target.progress[gameId] = { completedLessons: [...entry.completedLessons], hintCount: entry.hintCount };
+  }
+}
+
+function copySavedGames(value: unknown, target: AppDataV1): void {
+  if (!isRecord(value)) return;
+  Object.assign(target.savedGames, value);
+}
+
+function copyRewards(value: unknown, target: AppDataV1): void {
+  if (!isRecord(value)) return;
+  if (Array.isArray(value.unlocked)) {
+    target.rewards.unlocked = value.unlocked.filter((item): item is string => typeof item === 'string');
+  }
+  if (!isRecord(value.placements)) return;
+  for (const [rewardId, placement] of Object.entries(value.placements)) {
+    if (!isRecord(placement) || !isFiniteNumber(placement.x) || !isFiniteNumber(placement.y)) continue;
+    target.rewards.placements[rewardId] = { x: placement.x, y: placement.y };
+  }
+}
+
 function readProgress(value: Record<string, unknown>): AppDataV1['progress'] | undefined {
   const progress: AppDataV1['progress'] = {};
   for (const [gameId, entry] of Object.entries(value)) {
