@@ -15,6 +15,18 @@ it('shows all five open kingdoms and the rabbit profile', () => {
   expect(screen.getByLabelText('小兔子棋手')).toBeVisible();
 });
 
+it('opens the rabbit treehouse from a 48px map entry', async () => {
+  const onOpenTreehouse = vi.fn();
+  const user = userEvent.setup();
+  render(<ForestMap onSelect={() => undefined} onOpenTreehouse={onOpenTreehouse} />);
+
+  const entry = screen.getByRole('button', { name: /我的樹屋/ });
+  expect(entry).toHaveAttribute('data-target-size', '48px');
+  expect(entry).toHaveTextContent('🐰');
+  await user.click(entry);
+  expect(onOpenTreehouse).toHaveBeenCalledOnce();
+});
+
 it('shows a distinct picture signature for every kingdom', () => {
   render(<ForestMap onSelect={() => undefined} />);
 

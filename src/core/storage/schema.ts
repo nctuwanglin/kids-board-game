@@ -1,5 +1,6 @@
 import type { GameId, GameMode } from '../game/types';
 import type { NpcDifficulty } from '../npc/search';
+import { clampCoordinate, isKnownRewardId } from '../../features/rewards/rewards';
 
 export interface GameSummary {
   id: string;
@@ -71,15 +72,15 @@ export function validateAppDataV1(value: unknown): AppDataV1 | undefined {
     || (settings.restReminderMinutes !== 0 && settings.restReminderMinutes !== 15)
     || typeof settings.rotateTwoPlayerBoard !== 'boolean') return undefined;
   if (!isRecord(value.progress) || !isRecord(value.savedGames)) return undefined;
-  if (!isRecord(rewards) || !isStringArray(rewards.unlocked) || !isRecord(rewards.placements)) return undefined;
+  if (!isRecord(rewards)) return undefined;
 
   const progress = readProgress(value.progress);
-  const placements = readPlacements(rewards.placements);
+  const normalizedRewards = readRewards(rewards);
   const autoDifficulty = value.autoDifficulty === undefined
     ? {} : readAutoDifficulty(value.autoDifficulty);
   const gameSummaries = value.gameSummaries === undefined
     ? [] : readGameSummaries(value.gameSummaries);
-  if (!progress || !placements || !autoDifficulty || !gameSummaries) return undefined;
+  if (!progress || !normalizedRewards || !autoDifficulty || !gameSummaries) return undefined;
 
   return {
     version: APP_DATA_VERSION,
@@ -96,7 +97,7 @@ export function validateAppDataV1(value: unknown): AppDataV1 | undefined {
     autoDifficulty,
     gameSummaries,
     savedGames: { ...value.savedGames },
-    rewards: { unlocked: [...rewards.unlocked], placements },
+    rewards: normalizedRewards,
   };
 }
 
@@ -183,12 +184,21 @@ function copyGameSummaries(value: unknown, target: AppDataV1): void {
 function copyRewards(value: unknown, target: AppDataV1): void {
   if (!isRecord(value)) return;
   if (Array.isArray(value.unlocked)) {
-    target.rewards.unlocked = value.unlocked.filter((item): item is string => typeof item === 'string');
+    const seen = new Set<string>();
+    target.rewards.unlocked = value.unlocked.filter((item): item is string => {
+      if (typeof item !== 'string' || !isKnownRewardId(item) || seen.has(item)) return false;
+      seen.add(item);
+      return true;
+    });
   }
   if (!isRecord(value.placements)) return;
   for (const [rewardId, placement] of Object.entries(value.placements)) {
-    if (!isRecord(placement) || !isFiniteNumber(placement.x) || !isFiniteNumber(placement.y)) continue;
-    target.rewards.placements[rewardId] = { x: placement.x, y: placement.y };
+    if (!target.rewards.unlocked.includes(rewardId) || !isKnownRewardId(rewardId)
+      || !isRecord(placement) || !isFiniteNumber(placement.x) || !isFiniteNumber(placement.y)) continue;
+    target.rewards.placements[rewardId] = {
+      x: clampCoordinate(placement.x),
+      y: clampCoordinate(placement.y),
+    };
   }
 }
 
@@ -203,13 +213,18 @@ function readProgress(value: Record<string, unknown>): AppDataV1['progress'] | u
   return progress;
 }
 
-function readPlacements(value: Record<string, unknown>): AppDataV1['rewards']['placements'] | undefined {
+function readRewards(value: Record<string, unknown>): AppDataV1['rewards'] | undefined {
+  if (!isStringArray(value.unlocked) || !isRecord(value.placements)) return undefined;
+  if (new Set(value.unlocked).size !== value.unlocked.length
+    || value.unlocked.some((id) => !isKnownRewardId(id))) return undefined;
   const placements: AppDataV1['rewards']['placements'] = {};
-  for (const [rewardId, placement] of Object.entries(value)) {
-    if (!isRecord(placement) || !isFiniteNumber(placement.x) || !isFiniteNumber(placement.y)) return undefined;
+  for (const [rewardId, placement] of Object.entries(value.placements)) {
+    if (!isKnownRewardId(rewardId) || !value.unlocked.includes(rewardId)
+      || !isRecord(placement) || !isNormalizedCoordinate(placement.x)
+      || !isNormalizedCoordinate(placement.y)) return undefined;
     placements[rewardId] = { x: placement.x, y: placement.y };
   }
-  return placements;
+  return { unlocked: [...value.unlocked], placements };
 }
 
 function readAutoDifficulty(value: unknown): AppDataV1['autoDifficulty'] | undefined {
@@ -308,6 +323,10 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNormalizedCoordinate(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0 && value <= 1;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

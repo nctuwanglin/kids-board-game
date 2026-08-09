@@ -23,6 +23,7 @@ import {
 } from '../../core/storage/store';
 import type { GameLessonId } from '../lessons/catalog';
 import { completeLesson } from '../lessons/progress';
+import { earnedRewards, rewardById, type RewardEvent } from '../rewards/rewards';
 import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
@@ -237,10 +238,29 @@ function persistSession(
   completedMove?: CompletedMove,
   pendingPromotion?: PendingPromotion | null,
   sourceData?: AppDataV1,
-): SaveResult {
+  independentMove = false,
+): SaveResult & { newRewardIds: string[] } {
   let data = sourceData ?? loadAppData(storage).data;
+  const newRewardIds: string[] = [];
+  const award = (event: RewardEvent) => {
+    const unlocked = earnedRewards(event, data.rewards.unlocked);
+    if (unlocked === data.rewards.unlocked) return;
+    const rewardId = unlocked[unlocked.length - 1];
+    if (rewardId) newRewardIds.push(rewardId);
+    data = { ...data, rewards: { ...data.rewards, unlocked } };
+  };
   if (lesson && lessonSucceeded(lesson, session.state, completedMove)) {
-    data = completeLesson(data, lesson.id);
+    const completedData = completeLesson(data, lesson.id);
+    if (completedData !== data) {
+      data = completedData;
+      award({ type: 'lesson-complete', lessonId: lesson.id });
+      if (data.progress[adapter.id]?.completedLessons.length === adapter.lessons.length) {
+        award({ type: 'kingdom-complete', gameId: adapter.id });
+      }
+    }
+  }
+  if (!lesson && independentMove) {
+    award({ type: 'first-independent-move' });
   }
   data = {
     ...data,
@@ -273,8 +293,9 @@ function persistSession(
     };
     data = appendGameSummary(data, summary);
     data = applyDifficultyRecommendation(data, adapter.id, summary.id);
+    award({ type: 'first-completed-game' });
   }
-  return saveAppData(storage, data);
+  return { ...saveAppData(storage, data), newRewardIds };
 }
 
 export function GameScreen({
@@ -325,6 +346,7 @@ export function GameScreen({
           ? adapter.lessonVoice[lesson.voiceKey]
           : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state))),
   );
+  const [rewardFeedback, setRewardFeedback] = useState<string[]>([]);
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
     && session.result.status === 'playing'
@@ -368,6 +390,7 @@ export function GameScreen({
       difficulty?: NpcDifficulty;
       hintCount?: number;
       sourceData?: AppDataV1;
+      independentMove?: boolean;
     },
   ) => {
     const result = persistSession(
@@ -379,8 +402,15 @@ export function GameScreen({
       completedMove,
       nextPendingPromotion,
       metadata?.sourceData,
+      metadata?.independentMove ?? false,
     );
     if (!result.ok) setMessage(result.message);
+    if (result.newRewardIds.length > 0) {
+      setRewardFeedback(result.newRewardIds.flatMap((id) => {
+        const reward = rewardById(id);
+        return reward ? [reward.name] : [];
+      }));
+    }
   };
 
   useEffect(() => {
@@ -458,7 +488,7 @@ export function GameScreen({
     setMessage(lesson && lessonSucceeded(lesson, result.session.state, completedMove)
       ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
       : statusMessage ?? '換另一位小棋手囉。');
-    save(result.session, completedMove);
+    save(result.session, completedMove, null, { independentMove: !lesson });
   };
 
   const handleCellPress = (position: Position) => {
@@ -637,6 +667,14 @@ export function GameScreen({
           />}
         </section>
       </div>
+      {rewardFeedback.length > 0 && (
+        <div aria-live="polite" className="reward-feedback game-reward-feedback" role="status">
+          <span>新貼紙來了：{rewardFeedback.join('、')}。想看時再去我的樹屋。</span>
+          <button aria-label="關閉貼紙提示" type="button" onClick={() => setRewardFeedback([])}>
+            繼續玩
+          </button>
+        </div>
+      )}
       {!jungleTooNarrow && <footer className="game-tools">
         <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn || gameFinished} onClick={handleHint}>
           <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>

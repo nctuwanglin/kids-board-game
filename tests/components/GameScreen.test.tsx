@@ -215,6 +215,11 @@ it('completes the first Reversi lesson exactly once after a legal move and keeps
   await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
 
   expect(loadAppData(storage).data.progress.reversi?.completedLessons).toEqual(['reversi-pieces']);
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual(['panda-leaf']);
+  expect(screen.getByText(/新貼紙來了：熊貓竹葉/)).toBeVisible();
+  expect(screen.getByRole('button', { name: '關閉貼紙提示' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '關閉貼紙提示' }));
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
   expect(loadAppData(storage).data.gameSummaries).toEqual([]);
 
   await user.click(screen.getByRole('button', { name: /回森林地圖/ }));
@@ -223,6 +228,33 @@ it('completes the first Reversi lesson exactly once after a legal move and keeps
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
 
   expect(screen.getByRole('button', { name: /4×4 移動小教室/ })).toBeEnabled();
+});
+
+it('awards the first free independent move but never counts an automatic NPC move', async () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['reversi:single:free'] = {
+    mode: 'single',
+    lessonId: null,
+    state: reversiRules.serialize(reversiStateFromRows([
+      '........', '........', '........', '...WB...',
+      '...BW...', '........', '........', '........',
+    ], 'second')),
+    history: [],
+    sessionId: 'npc-opens',
+    difficulty: 'practice',
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+  const user = userEvent.setup();
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+
+  await waitFor(() => expect(screen.getByText('森林夥伴下好囉，換你試試看。')).toBeVisible());
+  expect(loadAppData(storage).data.rewards.unlocked).not.toContain('rabbit-footprint');
+
+  await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(loadAppData(storage).data.rewards.unlocked).toContain('rabbit-footprint');
+  expect(screen.getByText(/新貼紙來了：小兔子第一步/)).toBeVisible();
 });
 
 it('starts a movement lesson, highlights legal cells, saves and undoes', async () => {
@@ -300,6 +332,8 @@ it('persists one complete summary for a terminal session and never appends it ag
   });
   expect(saved.gameSummaries[2]?.id).toContain('terminal-session');
   expect(saved.autoDifficulty.reversi?.level).toBe('expert');
+  expect(saved.rewards.unlocked).toEqual(['patient-acorn']);
+  expect(screen.getByText(/新貼紙來了：耐心橡果/)).toBeVisible();
 
   first.unmount();
   render(
@@ -312,11 +346,68 @@ it('persists one complete summary for a terminal session and never appends it ag
   );
   await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(3));
   expect(loadAppData(storage).data.gameSummaries[2]?.completedAt).toBe(300);
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual(['patient-acorn']);
 
   fireEvent.click(screen.getByRole('button', { name: '再玩一次' }));
   const replay = loadAppData(storage).data.savedGames['reversi:single:free'] as Record<string, unknown>;
   expect(replay.sessionId).not.toBe('terminal-session');
   expect(loadAppData(storage).data.gameSummaries).toHaveLength(3);
+});
+
+it('awards the fourth lesson, kingdom milestone and first terminal once across reload', async () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.progress.reversi = {
+    completedLessons: ['reversi-pieces', 'reversi-moves-4', 'reversi-mini-6'],
+    hintCount: 0,
+  };
+  data.savedGames['reversi:local-two-player:reversi-full-8'] = {
+    mode: 'local-two-player',
+    lessonId: 'reversi-full-8',
+    state: reversiRules.serialize(reversiStateFromRows([
+      'BBBBBBBB', 'BBBBBBBB', 'BBBBBBBB', 'BBBBBBBB',
+      'BBBBBBBB', 'BBBBBBBB', 'BBBBBBBB', 'BBBBBBBB',
+    ], 'first')),
+    history: [],
+    sessionId: 'kingdom-terminal',
+    difficulty: 'thinking',
+    hintCount: 0,
+  };
+  saveAppData(storage, data);
+
+  const first = render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="thinking"
+      initialLesson="reversi-full-8"
+      storage={storage}
+    />,
+  );
+
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons).toEqual([
+    'reversi-pieces', 'reversi-moves-4', 'reversi-mini-6', 'reversi-full-8',
+  ]);
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual([
+    'black-white-grove', 'panda-bamboo', 'patient-acorn',
+  ]);
+  const feedback = screen.getByText(/新貼紙來了：黑白樹林、熊貓竹林、耐心橡果/);
+  expect(feedback).toBeVisible();
+
+  first.unmount();
+  render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="thinking"
+      initialLesson="reversi-full-8"
+      storage={storage}
+    />,
+  );
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual([
+    'black-white-grove', 'panda-bamboo', 'patient-acorn',
+  ]);
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
 });
 
 it('persists a terminal draw and the session hint snapshot through the real Reversi rules', async () => {

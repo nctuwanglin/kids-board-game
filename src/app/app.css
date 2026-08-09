@@ -81,6 +81,37 @@ h2 {
   margin: 0 auto;
 }
 
+.treehouse-entry {
+  display: flex;
+  width: min(100%, 960px);
+  min-height: var(--touch-min);
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 16px;
+  padding: 12px 18px;
+  border: 3px solid #fff;
+  border-radius: 22px;
+  color: var(--forest-deep);
+  background: var(--sunshine);
+  box-shadow: 0 5px 0 rgb(53 86 60 / 20%);
+  cursor: pointer;
+}
+
+.treehouse-entry > span:first-child {
+  font-size: 2rem;
+}
+
+.treehouse-entry > span:last-child {
+  display: grid;
+  text-align: left;
+}
+
+.treehouse-entry small {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .kingdom-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -224,6 +255,244 @@ h2 {
 .bottom-nav button:first-child {
   color: var(--forest-deep);
   background: var(--sunshine);
+}
+
+.treehouse-screen {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  padding: 18px 14px 96px;
+  color: var(--bamboo-ink);
+  background: linear-gradient(180deg, var(--sky) 0 20%, var(--meadow) 20% 100%);
+}
+
+.treehouse-header {
+  width: min(100%, 1040px);
+  margin: 0 auto 18px;
+}
+
+.treehouse-header > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  text-align: left;
+}
+
+.treehouse-header h1,
+.treehouse-header p,
+.collection-heading h2,
+.collection-heading p {
+  margin: 0;
+}
+
+.treehouse-rabbit {
+  font-size: clamp(3rem, 10vw, 5rem);
+  filter: drop-shadow(0 5px 0 rgb(53 86 60 / 14%));
+}
+
+.treehouse-layout {
+  display: grid;
+  width: min(100%, 1040px);
+  gap: 18px;
+  margin: 0 auto;
+}
+
+.treehouse-zone {
+  position: relative;
+  width: 100%;
+  min-height: clamp(300px, 54vw, 520px);
+  overflow: hidden;
+  border: 6px solid #8b603e;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 18% 24%, #fff8dc 0 5%, transparent 5.5%),
+    linear-gradient(180deg, #bfe9ff 0 54%, #a8ce75 54% 100%);
+  box-shadow: inset 0 -16px 0 rgb(53 86 60 / 10%), 0 7px 0 rgb(53 86 60 / 18%);
+  cursor: crosshair;
+}
+
+.treehouse-zone:focus-visible {
+  outline: 5px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.treehouse-canopy {
+  position: absolute;
+  right: -3%;
+  bottom: 2%;
+  font-size: clamp(10rem, 42vw, 23rem);
+  line-height: 0.8;
+  opacity: 0.86;
+}
+
+.treehouse-cabin {
+  position: absolute;
+  right: 24%;
+  bottom: 29%;
+  width: 34%;
+  min-width: 130px;
+  padding: 24px 10px;
+  border: 8px solid #7b4e2f;
+  border-radius: 18px;
+  color: #7b4e2f;
+  text-align: center;
+  font-size: 4rem;
+  font-weight: 900;
+  background: #dba86a;
+}
+
+.placed-sticker {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  left: calc(24px + var(--sticker-x) * (100% - 48px));
+  top: calc(24px + var(--sticker-y) * (100% - 48px));
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  font-size: 1.75rem;
+  background: var(--parchment);
+  box-shadow: 0 3px 0 rgb(53 86 60 / 25%);
+  pointer-events: none;
+}
+
+.sticker-collection {
+  min-width: 0;
+  padding: 16px;
+  border: 3px solid rgb(53 86 60 / 24%);
+  border-radius: 24px;
+  background: rgb(255 248 220 / 94%);
+}
+
+.collection-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.collect-button,
+.reward-feedback button {
+  min-height: var(--touch-min);
+  padding: 8px 14px;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 16px;
+  color: var(--bamboo-ink);
+  font-weight: 800;
+  background: #fff;
+  cursor: pointer;
+}
+
+.empty-collection {
+  padding: 12px;
+  border-radius: 16px;
+  text-align: center;
+  background: #fff;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 10px;
+}
+
+.sticker-button,
+.locked-sticker {
+  display: grid;
+  min-width: 48px;
+  min-height: 48px;
+  place-items: center;
+  border-radius: 16px;
+}
+
+.sticker-button {
+  padding: 5px;
+  border: 3px solid transparent;
+  color: var(--bamboo-ink);
+  background: #fff;
+  cursor: pointer;
+}
+
+.sticker-button[aria-pressed="true"] {
+  border-color: var(--coral);
+  background: #fff2d2;
+}
+
+.sticker-button > span {
+  font-size: 1.7rem;
+}
+
+.sticker-button small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.68rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locked-sticker {
+  border: 2px dashed rgb(53 86 60 / 28%);
+  color: rgb(53 86 60 / 48%);
+  background: rgb(53 86 60 / 8%);
+}
+
+.locked-sticker > span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 900;
+  background: rgb(53 86 60 / 14%);
+}
+
+.reward-feedback {
+  position: fixed;
+  z-index: 20;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  width: min(calc(100% - 28px), 520px);
+  min-height: var(--touch-min);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-left: auto;
+  padding: 10px 12px 10px 18px;
+  border: 3px solid var(--bamboo-ink);
+  border-radius: 20px;
+  font-weight: 800;
+  background: var(--sunshine);
+  box-shadow: 0 6px 0 rgb(53 86 60 / 20%);
+}
+
+.game-reward-feedback {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: min(calc(100% - 28px), 760px);
+  margin: 12px auto;
+}
+
+@media (min-width: 820px) {
+  .treehouse-layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr);
+    align-items: start;
+  }
+
+  .sticker-collection {
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
 }
 
 .mode-picker,

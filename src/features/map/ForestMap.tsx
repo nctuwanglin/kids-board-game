@@ -5,6 +5,7 @@ import { getCompletedLessons } from '../lessons/progress';
 
 type ForestMapProps = {
   onSelect: (gameId: GameId) => void;
+  onOpenTreehouse?: () => void;
   data?: AppDataV1;
 };
 
@@ -31,7 +32,11 @@ function KingdomSignature({ gameId }: { gameId: GameId }) {
   }
 }
 
-export function ForestMap({ onSelect, data = createDefaultAppData() }: ForestMapProps) {
+export function ForestMap({
+  onSelect,
+  onOpenTreehouse = () => undefined,
+  data = createDefaultAppData(),
+}: ForestMapProps) {
   return (
     <main className="forest-map" aria-label="琪琪森林地圖">
       <header className="map-header">
@@ -42,6 +47,16 @@ export function ForestMap({ onSelect, data = createDefaultAppData() }: ForestMap
         <h1>琪琪森林</h1>
         <p>選一個王國開始玩棋吧！</p>
       </header>
+
+      <button
+        className="treehouse-entry"
+        data-target-size="48px"
+        type="button"
+        onClick={onOpenTreehouse}
+      >
+        <span aria-hidden="true">🐰🏡</span>
+        <span><strong>我的樹屋</strong><small>看看故事貼紙</small></span>
+      </button>
 
       <section className="kingdom-grid" aria-label="五個棋盤王國">
         {GAME_CATALOG.map((game) => {
@@ -79,7 +94,7 @@ export function ForestMap({ onSelect, data = createDefaultAppData() }: ForestMap
 
       <nav className="bottom-nav" aria-label="主要導覽">
         <button type="button">地圖</button>
-        <button type="button">圖鑑</button>
+        <button type="button" onClick={onOpenTreehouse}>寶物</button>
         <button type="button">設定</button>
       </nav>
     </main>

@@ -4,6 +4,7 @@ import type { NpcDifficulty } from '../core/npc/search';
 import {
   defaultStorageAdapter,
   loadAppData,
+  saveAppData,
   type StorageAdapter,
 } from '../core/storage/store';
 import { GAME_CATALOG } from './gameCatalog';
@@ -11,10 +12,12 @@ import { ForestMap } from '../features/map/ForestMap';
 import { GameScreen } from '../features/play/GameScreen';
 import { ModePicker } from '../features/play/ModePicker';
 import type { GameLessonId } from '../features/lessons/catalog';
+import { Treehouse } from '../features/rewards/Treehouse';
 import './app.css';
 
 type Screen =
   | { page: 'map' }
+  | { page: 'treehouse' }
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
@@ -27,13 +30,27 @@ type Screen =
 export function App({ storage }: { storage?: StorageAdapter } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
   const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
-  const appData = loadAppData(appStorage).data;
+  const [appData, setAppData] = useState(() => loadAppData(appStorage).data);
 
   if (screen.page === 'map') {
     return (
       <ForestMap
         data={appData}
         onSelect={(gameId) => setScreen({ page: 'mode', gameId })}
+        onOpenTreehouse={() => setScreen({ page: 'treehouse' })}
+      />
+    );
+  }
+
+  if (screen.page === 'treehouse') {
+    return (
+      <Treehouse
+        data={appData}
+        onBack={() => setScreen({ page: 'map' })}
+        onChange={(nextData) => {
+          saveAppData(appStorage, nextData);
+          setAppData(nextData);
+        }}
       />
     );
   }
@@ -47,7 +64,10 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         npcDifficulty={screen.difficulty}
         initialLesson={screen.lessonId}
         storage={appStorage}
-        onExit={() => setScreen({ page: 'map' })}
+        onExit={() => {
+          setAppData(loadAppData(appStorage).data);
+          setScreen({ page: 'map' });
+        }}
       />
     );
   }

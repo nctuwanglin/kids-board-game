@@ -81,8 +81,8 @@ function makeAppData(): AppDataV1 {
     }],
     savedGames: { chess: { board: 'serialized-game-state' } },
     rewards: {
-      unlocked: ['acorn-sticker'],
-      placements: { 'acorn-sticker': { x: 25, y: 60 } },
+      unlocked: ['patient-acorn'],
+      placements: { 'patient-acorn': { x: 0.25, y: 0.6 } },
     },
   };
 }
@@ -127,9 +127,11 @@ describe('local app data storage', () => {
       },
       savedGames: { chess: { board: 'saved' }, jungle: null },
       rewards: {
-        unlocked: ['acorn-sticker', 42],
+        unlocked: ['panda-leaf', 'panda-leaf', 'future-sticker', 42],
         placements: {
-          'acorn-sticker': { x: 20, y: 45 },
+          'panda-leaf': { x: 20, y: -5 },
+          'patient-acorn': { x: 0.5, y: 0.5 },
+          'future-sticker': { x: 0.2, y: 0.3 },
           broken: { x: 'left', y: 10 },
         },
       },
@@ -146,8 +148,8 @@ describe('local app data storage', () => {
     });
     expect(result.data.savedGames).toEqual({ chess: { board: 'saved' }, jungle: null });
     expect(result.data.rewards).toEqual({
-      unlocked: ['acorn-sticker'],
-      placements: { 'acorn-sticker': { x: 20, y: 45 } },
+      unlocked: ['panda-leaf'],
+      placements: { 'panda-leaf': { x: 1, y: 0 } },
     });
     expect(storage.raw()).toBe(JSON.stringify(source));
   });
@@ -159,7 +161,7 @@ describe('local app data storage', () => {
       settings: { moveHints: false, restReminderMinutes: 0 },
       progress: { chess: { completedLessons: ['chess-piece-intro'], hintCount: 1 } },
       savedGames: { chess: { board: 'future-save' } },
-      rewards: { unlocked: ['leaf-sticker'], placements: {} },
+      rewards: { unlocked: ['leaf-sticker', 'patient-acorn'], placements: {} },
     };
     const storage = new MemoryStorage(JSON.stringify(source));
 
@@ -170,7 +172,7 @@ describe('local app data storage', () => {
     expect(result.data.settings).toMatchObject({ moveHints: false, restReminderMinutes: 0 });
     expect(result.data.progress.chess).toEqual({ completedLessons: ['chess-piece-intro'], hintCount: 1 });
     expect(result.data.savedGames).toEqual({ chess: { board: 'future-save' } });
-    expect(result.data.rewards.unlocked).toEqual(['leaf-sticker']);
+    expect(result.data.rewards.unlocked).toEqual(['patient-acorn']);
     expect(storage.raw()).toBe(JSON.stringify(source));
   });
 
