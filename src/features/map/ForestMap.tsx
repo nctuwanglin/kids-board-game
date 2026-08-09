@@ -5,6 +5,29 @@ type ForestMapProps = {
   onSelect: (gameId: GameId) => void;
 };
 
+function KingdomSignature({ gameId }: { gameId: GameId }) {
+  switch (gameId) {
+    case 'xiangqi':
+      return (
+        <span aria-label="象棋棋子圖案" className="kingdom-signature kingdom-signature--xiangqi" role="img">
+          <span>帥</span><span>兵</span>
+        </span>
+      );
+    case 'chess':
+      return <span aria-label="西洋棋棋子圖案" className="kingdom-signature kingdom-signature--chess" role="img">♞ ♜</span>;
+    case 'checkers':
+      return (
+        <span aria-label="跳棋彩色彈珠圖案" className="kingdom-signature kingdom-signature--checkers" role="img">
+          <span>●</span><span>●</span><span>●</span>
+        </span>
+      );
+    case 'jungle':
+      return <span aria-label="鬥獸棋森林圖案" className="kingdom-signature kingdom-signature--jungle" role="img">🌿 🪨 💧</span>;
+    case 'reversi':
+      return <span aria-label="黑白棋圓棋圖案" className="kingdom-signature kingdom-signature--reversi" role="img">● ○</span>;
+  }
+}
+
 export function ForestMap({ onSelect }: ForestMapProps) {
   return (
     <main className="forest-map" aria-label="琪琪森林地圖">
@@ -26,8 +49,11 @@ export function ForestMap({ onSelect }: ForestMapProps) {
             onClick={() => onSelect(game.id)}
           >
             <span aria-hidden="true" className="kingdom-icon">{game.icon}</span>
-            <span className="kingdom-name">{game.name}</span>
-            <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
+            <span className="kingdom-content">
+              <KingdomSignature gameId={game.id} />
+              <span className="kingdom-name">{game.name}</span>
+              <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
+            </span>
           </button>
         ))}
       </section>
