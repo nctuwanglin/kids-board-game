@@ -1,0 +1,180 @@
+import type { GameSession } from '../../core/game/session';
+import type { GameId, GameRules, Player, Position } from '../../core/game/types';
+import type { JungleLesson, ReversiLesson } from '../lessons/catalog';
+import { LESSONS } from '../lessons/catalog';
+import { evaluateJungle } from '../../games/jungle/evaluate';
+import {
+  JUNGLE_COLS,
+  JUNGLE_ROWS,
+  jungleRules,
+  type Animal,
+  type JungleMove,
+  type JungleState,
+} from '../../games/jungle/rules';
+import { evaluateReversi } from '../../games/reversi/evaluate';
+import { reversiRules, type ReversiMove, type ReversiState } from '../../games/reversi/rules';
+import type { BoardCellViewModel } from './BoardView';
+
+export interface PlayLesson {
+  readonly id: string;
+  readonly initialState: unknown;
+  readonly goal: string;
+  readonly voiceKey: string;
+  readonly successPredicate: (state: unknown) => boolean;
+}
+
+export interface GameAdapter {
+  readonly id: Extract<GameId, 'reversi' | 'jungle'>;
+  readonly rules: GameRules<unknown, unknown>;
+  readonly lessons: readonly PlayLesson[];
+  readonly evaluate: (state: unknown, perspective: Player) => number;
+  readonly title: string;
+  readonly boardLabel: string;
+  readonly boardClassName: string;
+  readonly rows: (state: unknown) => number;
+  readonly cols: (state: unknown) => number;
+  readonly requiresSelection: boolean;
+  readonly freeMessage: string;
+  readonly legalMessage: string;
+  readonly illegalMessage: string;
+  readonly lessonControlLabel: string;
+  readonly lessonControlGlyph: string;
+  readonly lessonVoice: Readonly<Record<string, string>>;
+  readonly turnLabel: (player: Player) => string;
+  readonly stateFitsLesson: (state: unknown, lesson?: PlayLesson) => boolean;
+  readonly cells: (
+    session: GameSession<unknown, unknown>,
+    showLegalMoves: boolean,
+  ) => readonly BoardCellViewModel[];
+  readonly moveAt: (state: unknown, selected: Position | null, position: Position) => unknown | undefined;
+}
+
+const ANIMAL_VIEW: Readonly<Record<Animal, { glyph: string; name: string }>> = {
+  rat: { glyph: '鼠', name: '老鼠' },
+  cat: { glyph: '貓', name: '貓咪' },
+  dog: { glyph: '狗', name: '小狗' },
+  wolf: { glyph: '狼', name: '野狼' },
+  leopard: { glyph: '豹', name: '花豹' },
+  tiger: { glyph: '虎', name: '老虎' },
+  lion: { glyph: '獅', name: '獅子' },
+  elephant: { glyph: '象', name: '大象' },
+};
+
+function asRules<S, M>(rules: GameRules<S, M>): GameRules<unknown, unknown> {
+  return rules as unknown as GameRules<unknown, unknown>;
+}
+
+function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: string; voiceKey: string; successPredicate: (state: S) => boolean }[]): readonly PlayLesson[] {
+  return lessons as unknown as readonly PlayLesson[];
+}
+
+function reversiCells(
+  session: GameSession<unknown, unknown>,
+  showLegalMoves: boolean,
+): readonly BoardCellViewModel[] {
+  const state = session.state as ReversiState;
+  const legalMoves = showLegalMoves ? reversiRules.legalMoves(state) : [];
+  return state.board.flatMap((row, rowIndex) => [...row].map((cell, colIndex) => ({
+    position: { row: rowIndex, col: colIndex },
+    piece: cell === 'B' ? 'black' as const : cell === 'W' ? 'white' as const : null,
+    selected: session.selected?.row === rowIndex && session.selected.col === colIndex,
+    legalDestination: legalMoves.some((move) => move.row === rowIndex && move.col === colIndex),
+  })));
+}
+
+function jungleCells(
+  session: GameSession<unknown, unknown>,
+  showLegalMoves: boolean,
+): readonly BoardCellViewModel[] {
+  const state = session.state as JungleState;
+  const legal = showLegalMoves && session.selected
+    ? jungleRules.legalMoves(state).filter((move) => (
+      move.from.row === session.selected?.row && move.from.col === session.selected.col
+    ))
+    : [];
+  return state.pieces.flatMap((row, rowIndex) => row.map((piece, colIndex) => {
+    const position = { row: rowIndex, col: colIndex };
+    const terrain = state.terrain[rowIndex][colIndex];
+    const terrainName = terrain.kind === 'water' ? '河流'
+      : terrain.kind === 'trap' ? '陷阱'
+        : terrain.kind === 'den' ? '獸穴' : '草地';
+    const pieceView = piece ? ANIMAL_VIEW[piece.animal] : undefined;
+    return {
+      position,
+      piece: null,
+      pieceGlyph: pieceView?.glyph,
+      pieceClassName: piece ? `animal-piece animal-${piece.player}` : undefined,
+      label: piece
+        ? `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${piece.player === 'first' ? '綠方' : '金方'}${pieceView?.name}，${terrainName}`
+        : `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${terrainName}`,
+      terrain: terrain.kind,
+      terrainCue: terrain.kind === 'water' ? '≋' : terrain.kind === 'trap' ? '×' : terrain.kind === 'den' ? '⌂' : undefined,
+      selected: session.selected?.row === rowIndex && session.selected.col === colIndex,
+      legalDestination: legal.some((move) => move.to.row === rowIndex && move.to.col === colIndex),
+    };
+  }));
+}
+
+const reversiAdapter: GameAdapter = {
+  id: 'reversi',
+  rules: asRules<ReversiState, ReversiMove>(reversiRules),
+  lessons: asLessons<ReversiState>(LESSONS.reversi as readonly ReversiLesson[]),
+  evaluate: evaluateReversi as (state: unknown, perspective: Player) => number,
+  title: '黑白竹谷棋局',
+  boardLabel: '黑白棋棋盤',
+  boardClassName: 'reversi-board',
+  rows: (state) => (state as ReversiState).board.length,
+  cols: (state) => (state as ReversiState).board.length,
+  requiresSelection: false,
+  freeMessage: '把棋放到珊瑚色的小果子上。',
+  legalMessage: '試著把這顆棋放到亮亮的格子',
+  illegalMessage: '這裡還不能放，看看珊瑚色的小果子。',
+  lessonControlLabel: '拿起白棋找位置',
+  lessonControlGlyph: '○',
+  lessonVoice: {
+    'lesson.reversi.pieces': '看看棋盤上的黑棋和白棋。',
+    'lesson.reversi.moves-4': '拿起一顆白棋，找找看哪裡能把它夾住。',
+    'lesson.reversi.mini-6': '找一條長長的線，一次翻過三顆棋。',
+    'lesson.reversi.full-8': '輪流夾住棋子，讓棋盤長滿你的顏色。',
+  },
+  turnLabel: (player) => player === 'first' ? '黑棋輪到你' : '白棋輪到你',
+  stateFitsLesson: (state, lesson) => {
+    const size = (state as ReversiState).board.length;
+    return !lesson || size === (lesson.initialState as ReversiState).board.length;
+  },
+  cells: reversiCells,
+  moveAt: (_state, _selected, position) => position,
+};
+
+const jungleAdapter: GameAdapter = {
+  id: 'jungle',
+  rules: asRules<JungleState, JungleMove>(jungleRules),
+  lessons: asLessons<JungleState>(LESSONS.jungle as readonly JungleLesson[]),
+  evaluate: evaluateJungle as (state: unknown, perspective: Player) => number,
+  title: '勇者草原棋局',
+  boardLabel: '鬥獸棋棋盤',
+  boardClassName: 'jungle-board',
+  rows: () => JUNGLE_ROWS,
+  cols: () => JUNGLE_COLS,
+  requiresSelection: true,
+  freeMessage: '先選一隻綠方動物，再走到亮亮的格子。',
+  legalMessage: '亮亮的格子都可以走，河流、陷阱和獸穴都有記號。',
+  illegalMessage: '這一步走不到，換一隻動物或看看亮亮的格子。',
+  lessonControlLabel: '看看可以走的地方',
+  lessonControlGlyph: '🐾',
+  lessonVoice: {
+    'lesson.jungle.pieces': '看看每隻動物的名字，再選一隻走走看。',
+    'lesson.jungle.terrain': '波浪是河流，叉叉是陷阱，小屋是獸穴。',
+    'lesson.jungle.mini': '老鼠、大象、獅子和老虎都有自己的本領。',
+    'lesson.jungle.full': '走進對面的獸穴，或吃完對手的動物。',
+  },
+  turnLabel: (player) => player === 'first' ? '綠方輪到你' : '金方輪到你',
+  stateFitsLesson: (state) => (state as JungleState).pieces.length === JUNGLE_ROWS
+    && (state as JungleState).pieces.every((row) => row.length === JUNGLE_COLS),
+  cells: jungleCells,
+  moveAt: (_state, selected, position) => selected ? { from: selected, to: position } : undefined,
+};
+
+export function gameAdapterFor(gameId: 'reversi' | 'jungle'): GameAdapter {
+  return gameId === 'jungle' ? jungleAdapter : reversiAdapter;
+}

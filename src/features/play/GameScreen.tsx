@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react';
-import { createSession, playMove, undoTurn, type GameSession } from '../../core/game/session';
-import type { GameMode } from '../../core/game/types';
+import {
+  createSession,
+  playMove,
+  selectPosition,
+  undoTurn,
+  type GameSession,
+} from '../../core/game/session';
+import type { GameMode, Position } from '../../core/game/types';
 import { findNpcMove, type NpcDifficulty } from '../../core/npc/search';
 import { loadAppData, saveAppData, type SaveResult, type StorageAdapter } from '../../core/storage/store';
-import { LESSONS, type ReversiLesson, type ReversiLessonId } from '../lessons/catalog';
-import { evaluateReversi } from '../../games/reversi/evaluate';
-import { reversiRules, type ReversiMove, type ReversiState } from '../../games/reversi/rules';
-import { BoardView, type BoardCellViewModel } from './BoardView';
+import type { GameLessonId } from '../lessons/catalog';
+import { BoardView } from './BoardView';
+import { gameAdapterFor, type GameAdapter, type PlayLesson } from './gameAdapters';
 
 export interface GameScreenProps {
+  gameId?: 'reversi' | 'jungle';
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
-  initialLesson?: ReversiLessonId;
+  initialLesson?: GameLessonId;
   storage?: StorageAdapter;
   onExit?: () => void;
 }
-
-const VOICE_COPY: Readonly<Record<string, string>> = {
-  'lesson.reversi.pieces': '看看棋盤上的黑棋和白棋。',
-  'lesson.reversi.moves-4': '拿起一顆白棋，找找看哪裡能把它夾住。',
-  'lesson.reversi.mini-6': '找一條長長的線，一次翻過三顆棋。',
-  'lesson.reversi.full-8': '輪流夾住棋子，讓棋盤長滿你的顏色。',
-};
 
 const volatileValues = new Map<string, string>();
 const volatileStorage: StorageAdapter = {
@@ -39,28 +38,41 @@ function browserStorage(): StorageAdapter {
   }
 }
 
-function makeSession(mode: GameMode, lessonId?: ReversiLessonId): GameSession<ReversiState, ReversiMove> {
-  const session = createSession(reversiRules, mode);
-  const lesson = lessonId ? LESSONS.reversi.find(({ id }) => id === lessonId) : undefined;
+function lessonFor(adapter: GameAdapter, lessonId?: GameLessonId): PlayLesson | undefined {
+  return lessonId ? adapter.lessons.find(({ id }) => id === lessonId) : undefined;
+}
+
+function lessonSucceeded(lesson: PlayLesson, state: unknown): boolean {
+  return lesson.successPredicate(state);
+}
+
+function makeSession(
+  adapter: GameAdapter,
+  mode: GameMode,
+  lessonId?: GameLessonId,
+): GameSession<unknown, unknown> {
+  const session = createSession(adapter.rules, mode);
+  const lesson = lessonFor(adapter, lessonId);
   if (!lesson) return session;
   return {
     ...session,
-    state: lesson.initialState,
-    result: reversiRules.result(lesson.initialState),
+    state: adapter.rules.deserialize(adapter.rules.serialize(lesson.initialState)),
+    result: adapter.rules.result(lesson.initialState),
   };
 }
 
-function savedGameKey(mode: GameMode, lessonId?: ReversiLessonId): string {
-  return `reversi:${mode}:${lessonId ?? 'free'}`;
+function savedGameKey(adapter: GameAdapter, mode: GameMode, lessonId?: GameLessonId): string {
+  return `${adapter.id}:${mode}:${lessonId ?? 'free'}`;
 }
 
 function restoreSession(
+  adapter: GameAdapter,
   mode: GameMode,
-  lessonId: ReversiLessonId | undefined,
+  lessonId: GameLessonId | undefined,
   storage: StorageAdapter,
-): GameSession<ReversiState, ReversiMove> {
-  const fallback = makeSession(mode, lessonId);
-  const saved = loadAppData(storage).data.savedGames[savedGameKey(mode, lessonId)];
+): GameSession<unknown, unknown> {
+  const fallback = makeSession(adapter, mode, lessonId);
+  const saved = loadAppData(storage).data.savedGames[savedGameKey(adapter, mode, lessonId)];
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return fallback;
   const entry = saved as Record<string, unknown>;
   if (entry.mode !== mode || entry.lessonId !== (lessonId ?? null) || !Array.isArray(entry.history)) {
@@ -68,78 +80,57 @@ function restoreSession(
   }
 
   try {
-    const state = reversiRules.deserialize(entry.state);
-    const history = entry.history.map((value) => reversiRules.deserialize(value));
-    const expectedBoardSize = lessonId
-      ? LESSONS.reversi.find(({ id }) => id === lessonId)?.boardSize ?? state.board.length
-      : state.board.length;
-    if (
-      state.board.length !== expectedBoardSize
-      || history.some((historyState) => historyState.board.length !== expectedBoardSize)
-    ) {
+    const lesson = lessonFor(adapter, lessonId);
+    const state = adapter.rules.deserialize(entry.state);
+    const history = entry.history.map((value) => adapter.rules.deserialize(value));
+    if (!adapter.stateFitsLesson(state, lesson)
+      || history.some((historyState) => !adapter.stateFitsLesson(historyState, lesson))) {
       return fallback;
     }
-    return {
-      ...fallback,
-      state,
-      history,
-      result: reversiRules.result(state),
-    };
+    return { ...fallback, state, history, result: adapter.rules.result(state) };
   } catch {
     return fallback;
   }
 }
 
 function persistSession(
+  adapter: GameAdapter,
   storage: StorageAdapter,
-  session: GameSession<ReversiState, ReversiMove>,
+  session: GameSession<unknown, unknown>,
   mode: GameMode,
-  lesson: ReversiLesson | undefined,
-  lessonId: ReversiLessonId | undefined,
+  lesson: PlayLesson | undefined,
+  lessonId: GameLessonId | undefined,
 ): SaveResult {
   const data = loadAppData(storage).data;
-  if (lesson && lesson.successPredicate(session.state)) {
-    const progress = data.progress.reversi ?? { completedLessons: [], hintCount: 0 };
-    data.progress.reversi = {
+  if (lesson && lessonSucceeded(lesson, session.state)) {
+    const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
+    data.progress[adapter.id] = {
       ...progress,
       completedLessons: progress.completedLessons.includes(lesson.id)
         ? progress.completedLessons
         : [...progress.completedLessons, lesson.id],
     };
   }
-  data.savedGames[savedGameKey(mode, lessonId)] = {
+  data.savedGames[savedGameKey(adapter, mode, lessonId)] = {
     mode,
     lessonId: lessonId ?? null,
-    state: reversiRules.serialize(session.state),
-    history: session.history.map((state) => reversiRules.serialize(state)),
+    state: adapter.rules.serialize(session.state),
+    history: session.history.map((state) => adapter.rules.serialize(state)),
   };
   return saveAppData(storage, data);
 }
 
-function boardCells(
-  session: GameSession<ReversiState, ReversiMove>,
-  showLegalMoves: boolean,
-): readonly BoardCellViewModel[] {
-  const legalMoves = showLegalMoves ? reversiRules.legalMoves(session.state) : [];
-  return session.state.board.flatMap((row, rowIndex) => [...row].map((cell, colIndex) => ({
-    position: { row: rowIndex, col: colIndex },
-    piece: cell === 'B' ? 'black' as const : cell === 'W' ? 'white' as const : null,
-    selected: session.selected?.row === rowIndex && session.selected.col === colIndex,
-    legalDestination: legalMoves.some((move) => move.row === rowIndex && move.col === colIndex),
-  })));
-}
-
 export function GameScreen({
+  gameId = 'reversi',
   mode,
   npcDifficulty,
   initialLesson,
   storage = browserStorage(),
   onExit,
 }: GameScreenProps) {
-  const lesson = initialLesson
-    ? LESSONS.reversi.find(({ id }) => id === initialLesson)
-    : undefined;
-  const [session, setSession] = useState(() => restoreSession(mode, initialLesson, storage));
+  const adapter = gameAdapterFor(gameId);
+  const lesson = lessonFor(adapter, initialLesson);
+  const [session, setSession] = useState(() => restoreSession(adapter, mode, initialLesson, storage));
   const [showLegalMoves, setShowLegalMoves] = useState(!lesson);
   const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -148,14 +139,15 @@ export function GameScreen({
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
   const [message, setMessage] = useState(
-    lesson ? VOICE_COPY[lesson.voiceKey] : '把棋放到珊瑚色的小果子上。',
+    lesson ? adapter.lessonVoice[lesson.voiceKey] : adapter.freeMessage,
   );
+  const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
     && session.result.status === 'playing'
-    && reversiRules.currentPlayer(session.state) === 'second';
+    && currentPlayer === 'second';
 
-  const save = (nextSession: GameSession<ReversiState, ReversiMove>) => {
-    const result = persistSession(storage, nextSession, mode, lesson, initialLesson);
+  const save = (nextSession: GameSession<unknown, unknown>) => {
+    const result = persistSession(adapter, storage, nextSession, mode, lesson, initialLesson);
     if (!result.ok) setMessage(result.message);
   };
 
@@ -169,9 +161,9 @@ export function GameScreen({
     if (!npcOwnsTurn || paused) return undefined;
     const timeout = window.setTimeout(() => {
       try {
-        const npcMove = findNpcMove(reversiRules, session.state, {
+        const npcMove = findNpcMove(adapter.rules, session.state, {
           difficulty: npcDifficulty,
-          evaluate: evaluateReversi,
+          evaluate: adapter.evaluate,
         });
         const result = playMove(session, npcMove);
         if (result.accepted) {
@@ -181,25 +173,44 @@ export function GameScreen({
           save(result.session);
         }
       } catch {
-        setMessage('森林夥伴想了一下，請你再試一個珊瑚色果子。');
+        setMessage('森林夥伴想了一下，請你再試一個亮亮的格子。');
       }
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn, paused, session, storage]);
+  }, [adapter, initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn, paused, session, storage]);
 
-  const handleCellPress = (move: ReversiMove) => {
+  const rejectMove = () => {
+    setShakeMarker((marker) => marker + 1);
+    setMessage(adapter.illegalMessage);
+  };
+
+  const handleCellPress = (position: Position) => {
+    if (adapter.requiresSelection
+      && adapter.rules.playerAt(session.state, position) === currentPlayer) {
+      const nextSession = selectPosition(session, position);
+      setSession(nextSession);
+      setShowLegalMoves(nextSession.selected !== null);
+      setShakeMarker(0);
+      setMessage(nextSession.selected ? adapter.legalMessage : adapter.freeMessage);
+      return;
+    }
+
+    const move = adapter.moveAt(session.state, session.selected, position);
+    if (move === undefined) {
+      rejectMove();
+      return;
+    }
     const result = playMove(session, move);
     if (!result.accepted) {
-      setShakeMarker((marker) => marker + 1);
-      setMessage('這裡還不能放，看看珊瑚色的小果子。');
+      rejectMove();
       return;
     }
     setShakeMarker(0);
     setSession(result.session);
     if (mode === 'local-two-player') setShowHandoff(true);
     setShowLegalMoves(!lesson);
-    setMessage(lesson?.successPredicate(result.session.state)
-      ? '你把白棋夾住了！'
+    setMessage(lesson && lessonSucceeded(lesson, result.session.state)
+      ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
       : '換另一位小棋手囉。');
     save(result.session);
   };
@@ -209,43 +220,41 @@ export function GameScreen({
     setSession(nextSession);
     setShakeMarker(0);
     setShowLegalMoves(true);
-    setMessage('試著把這顆棋放到亮亮的格子');
+    setMessage(adapter.legalMessage);
     save(nextSession);
   };
 
   const handleHint = () => {
     setShakeMarker(0);
     setShowLegalMoves(true);
-    setMessage('試著把這顆棋放到亮亮的格子');
+    setMessage(adapter.legalMessage);
     const data = loadAppData(storage).data;
-    const progress = data.progress.reversi ?? { completedLessons: [], hintCount: 0 };
-    data.progress.reversi = { ...progress, hintCount: progress.hintCount + 1 };
+    const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
+    data.progress[adapter.id] = { ...progress, hintCount: progress.hintCount + 1 };
     const result = saveAppData(storage, data);
     if (!result.ok) setMessage(result.message);
   };
 
   const handleRestart = () => {
-    const nextSession = makeSession(mode, initialLesson);
+    const nextSession = makeSession(adapter, mode, initialLesson);
     setSession(nextSession);
     setPaused(false);
     setShakeMarker(0);
     setShowLegalMoves(!lesson);
-    setMessage(lesson ? VOICE_COPY[lesson.voiceKey] : '把棋放到珊瑚色的小果子上。');
+    setMessage(lesson ? adapter.lessonVoice[lesson.voiceKey] : adapter.freeMessage);
     save(nextSession);
   };
 
   return (
-    <main className="game-screen">
+    <main className={`game-screen game-screen-${adapter.id}`}>
       <header className="game-header">
         <button className="quiet-button" type="button" onClick={onExit}>← 回森林地圖</button>
-        <h1>黑白竹谷棋局</h1>
+        <h1>{adapter.title}</h1>
       </header>
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
           <p className="current-player" aria-live="polite">
-            {npcOwnsTurn
-              ? '森林夥伴正在想'
-              : reversiRules.currentPlayer(session.state) === 'first' ? '黑棋輪到你' : '白棋輪到你'}
+            {npcOwnsTurn ? '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
           </p>
           <p aria-live="polite" className="rabbit-coach">
             <span aria-hidden="true" className="coach-rabbit">🐰</span>
@@ -260,22 +269,27 @@ export function GameScreen({
               onClick={() => {
                 setShowLegalMoves(true);
                 setShakeMarker(0);
-                setMessage('試著把這顆棋放到亮亮的格子');
+                setMessage(adapter.legalMessage);
               }}
             >
-              <span aria-hidden="true" className="disc disc-white" />
-              拿起白棋找位置
+              <span aria-hidden="true" className={adapter.id === 'reversi' ? 'disc disc-white' : 'lesson-paw'}>
+                {adapter.id === 'jungle' ? adapter.lessonControlGlyph : ''}
+              </span>
+              {adapter.lessonControlLabel}
             </button>
           )}
         </section>
         <section className="board-panel" aria-label="棋盤區">
           <BoardView
-            cells={boardCells(session, showLegalMoves)}
+            cells={adapter.cells(session, showLegalMoves)}
             disabled={paused || npcOwnsTurn || showHandoff}
-            rotated={mode === 'local-two-player'
-              && rotateTwoPlayerBoard
-              && reversiRules.currentPlayer(session.state) === 'second'}
-            size={session.state.board.length}
+            rotated={mode === 'local-two-player' && rotateTwoPlayerBoard && currentPlayer === 'second'}
+            size={adapter.cols(session.state)}
+            rows={adapter.rows(session.state)}
+            cols={adapter.cols(session.state)}
+            boardLabel={adapter.boardLabel}
+            boardClassName={adapter.boardClassName}
+            target48={adapter.id === 'jungle' || adapter.cols(session.state) === 8}
             shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
           />

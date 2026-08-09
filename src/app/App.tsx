@@ -6,7 +6,7 @@ import { GAME_CATALOG } from './gameCatalog';
 import { ForestMap } from '../features/map/ForestMap';
 import { GameScreen } from '../features/play/GameScreen';
 import { ModePicker } from '../features/play/ModePicker';
-import type { ReversiLessonId } from '../features/lessons/catalog';
+import type { GameLessonId } from '../features/lessons/catalog';
 import './app.css';
 
 type Screen =
@@ -14,10 +14,10 @@ type Screen =
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
-    gameId: 'reversi';
+    gameId: 'reversi' | 'jungle';
     mode: GameMode;
     difficulty: NpcDifficulty;
-    lessonId?: ReversiLessonId;
+    lessonId?: GameLessonId;
   };
 
 export function App({ storage }: { storage?: StorageAdapter } = {}) {
@@ -30,7 +30,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   if (screen.page === 'play') {
     return (
       <GameScreen
-        key={`${screen.mode}:${screen.lessonId ?? 'free'}`}
+        key={`${screen.gameId}:${screen.mode}:${screen.lessonId ?? 'free'}`}
+        gameId={screen.gameId}
         mode={screen.mode}
         npcDifficulty={screen.difficulty}
         initialLesson={screen.lessonId}
@@ -40,7 +41,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
     );
   }
 
-  if (screen.gameId !== 'reversi') {
+  if (screen.gameId !== 'reversi' && screen.gameId !== 'jungle') {
     const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
     if (!kingdom) return null;
     return (
@@ -56,16 +57,18 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
     );
   }
 
+  const playableGameId = screen.gameId;
   const startGame = (
     mode: GameMode,
     difficulty: NpcDifficulty,
-    lessonId?: ReversiLessonId,
+    lessonId?: GameLessonId,
   ) => {
-    setScreen({ page: 'play', gameId: 'reversi', mode, difficulty, lessonId });
+    setScreen({ page: 'play', gameId: playableGameId, mode, difficulty, lessonId });
   };
   return (
     <ModePicker
-      gameName={screen.gameId === 'reversi' ? '黑白棋' : '森林棋局'}
+      gameId={screen.gameId}
+      gameName={screen.gameId === 'reversi' ? '黑白棋' : '鬥獸棋'}
       onBack={() => setScreen({ page: 'map' })}
       onStart={startGame}
     />

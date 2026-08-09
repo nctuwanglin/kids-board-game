@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import type { GameMode } from '../../core/game/types';
 import type { NpcDifficulty } from '../../core/npc/search';
-import type { ReversiLessonId } from '../lessons/catalog';
+import type { GameLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
+  gameId?: 'reversi' | 'jungle';
   gameName: string;
   onBack: () => void;
   onStart: (
     mode: GameMode,
     difficulty: NpcDifficulty,
-    lessonId?: ReversiLessonId,
+    lessonId?: GameLessonId,
   ) => void;
 }
 
@@ -27,21 +28,21 @@ const NPC_LEVELS: readonly {
 
 type PendingMode = { mode: GameMode; difficulty: NpcDifficulty };
 
-function BoardPicture({ size, label }: { size: 4 | 8; label: string }) {
+function BoardPicture({ size, label }: { size: 4 | 7 | 8; label: string }) {
   return (
     <span
       aria-label={label}
       className={`activity-board-picture activity-board-picture--${size}`}
       role="img"
     >
-      {Array.from({ length: size === 4 ? 16 : 64 }, (_, index) => (
+      {Array.from({ length: size === 4 ? 16 : size === 7 ? 63 : 64 }, (_, index) => (
         <span key={index} />
       ))}
     </span>
   );
 }
 
-export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
+export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: ModePickerProps) {
   const [showLevels, setShowLevels] = useState(false);
   const [pendingMode, setPendingMode] = useState<PendingMode | null>(null);
 
@@ -58,28 +59,28 @@ export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
             <h1>今天想去哪一條棋路？</h1>
           </div>
         </header>
-        <section className="activity-options" aria-label="選擇黑白棋活動">
+        <section className="activity-options" aria-label={`選擇${gameName}活動`}>
           <button
             className="activity-card"
             type="button"
             onClick={() => onStart(
               pendingMode.mode,
               pendingMode.difficulty,
-              'reversi-moves-4',
+              gameId === 'jungle' ? 'jungle-terrain' : 'reversi-moves-4',
             )}
           >
-            <BoardPicture size={4} label="4×4 教學棋盤圖" />
-            <strong>4×4 移動小教室</strong>
-            <small>跟小兔子練習夾住白棋</small>
+            <BoardPicture size={gameId === 'jungle' ? 7 : 4} label={gameId === 'jungle' ? '7×9 地形教學棋盤圖' : '4×4 教學棋盤圖'} />
+            <strong>{gameId === 'jungle' ? '地形與跳河小教室' : '4×4 移動小教室'}</strong>
+            <small>{gameId === 'jungle' ? '認識河流、陷阱和獸穴' : '跟小兔子練習夾住白棋'}</small>
           </button>
           <button
             className="activity-card"
             type="button"
             onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
           >
-            <BoardPicture size={8} label="8×8 自由棋盤圖" />
-            <strong>8×8 自由對局</strong>
-            <small>在完整棋盤輪流下棋</small>
+            <BoardPicture size={gameId === 'jungle' ? 7 : 8} label={gameId === 'jungle' ? '7×9 完整棋盤圖' : '8×8 自由棋盤圖'} />
+            <strong>{gameId === 'jungle' ? '7×9 完整對局' : '8×8 自由對局'}</strong>
+            <small>{gameId === 'jungle' ? '帶八種動物走進對面獸穴' : '在完整棋盤輪流下棋'}</small>
           </button>
         </section>
       </main>
@@ -105,9 +106,9 @@ export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
           aria-expanded={showLevels}
           onClick={() => setShowLevels(true)}
         >
-          <span aria-hidden="true">🐼</span>
+          <span aria-hidden="true">{gameId === 'jungle' ? '🦁' : '🐼'}</span>
           <strong>單人對森林夥伴</strong>
-          <small>和熊貓輪流下棋</small>
+          <small>和{gameId === 'jungle' ? '獅子' : '熊貓'}輪流下棋</small>
         </button>
         <button
           className="mode-card"

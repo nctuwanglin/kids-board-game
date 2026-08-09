@@ -3,6 +3,11 @@ import type { Position } from '../../core/game/types';
 export interface BoardCellViewModel {
   readonly position: Position;
   readonly piece: 'black' | 'white' | null;
+  readonly pieceGlyph?: string;
+  readonly pieceClassName?: string;
+  readonly label?: string;
+  readonly terrain?: 'land' | 'water' | 'trap' | 'den';
+  readonly terrainCue?: string;
   readonly selected: boolean;
   readonly legalDestination: boolean;
 }
@@ -10,6 +15,11 @@ export interface BoardCellViewModel {
 interface BoardViewProps {
   cells: readonly BoardCellViewModel[];
   size: number;
+  rows?: number;
+  cols?: number;
+  boardLabel?: string;
+  boardClassName?: string;
+  target48?: boolean;
   disabled?: boolean;
   rotated?: boolean;
   shakeMarker?: number;
@@ -18,6 +28,7 @@ interface BoardViewProps {
 
 function cellLabel(cell: BoardCellViewModel): string {
   if (cell.legalDestination) return '可以走到這裡';
+  if (cell.label) return cell.label;
   const place = `第 ${cell.position.row + 1} 列第 ${cell.position.col + 1} 格`;
   if (cell.piece === 'black') return `${place}，黑棋`;
   if (cell.piece === 'white') return `${place}，白棋`;
@@ -27,6 +38,11 @@ function cellLabel(cell: BoardCellViewModel): string {
 export function BoardView({
   cells,
   size,
+  rows = size,
+  cols = size,
+  boardLabel = '黑白棋棋盤',
+  boardClassName = 'reversi-board',
+  target48 = size === 8,
   disabled = false,
   rotated = false,
   shakeMarker = 0,
@@ -34,26 +50,32 @@ export function BoardView({
 }: BoardViewProps) {
   return (
     <div
-      aria-label="黑白棋棋盤"
-      className={`reversi-board board-size-${size}${size === 8 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}${shakeMarker > 0 ? ` shake shake-${shakeMarker % 2 === 0 ? 'even' : 'odd'}` : ''}`}
-      data-target-cell-size={size === 8 ? '48px' : undefined}
+      aria-label={boardLabel}
+      className={`${boardClassName} board-size-${size}${target48 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}${shakeMarker > 0 ? ` shake shake-${shakeMarker % 2 === 0 ? 'even' : 'odd'}` : ''}`}
+      data-target-cell-size={target48 ? '48px' : undefined}
+      data-board-columns={cols}
+      data-board-rows={rows}
       data-shake-marker={shakeMarker}
       role="grid"
-      style={{ '--board-size': size } as React.CSSProperties}
+      style={{ '--board-size': size, '--board-cols': cols, '--board-rows': rows } as React.CSSProperties}
     >
       {cells.map((cell) => (
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.legalDestination ? ' legal-cell' : ''}`}
+          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.legalDestination ? ' legal-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"
           type="button"
           onClick={() => onCellPress(cell.position)}
         >
+          {cell.terrainCue && <span aria-hidden="true" className="terrain-cue">{cell.terrainCue}</span>}
           {cell.piece && (
             <span aria-hidden="true" className={`disc disc-${cell.piece}`} />
+          )}
+          {cell.pieceGlyph && (
+            <span aria-hidden="true" className={cell.pieceClassName}>{cell.pieceGlyph}</span>
           )}
           {cell.legalDestination && <span aria-hidden="true" className="forest-berry">●</span>}
         </button>

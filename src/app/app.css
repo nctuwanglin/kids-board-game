@@ -347,6 +347,10 @@ h2 {
   grid-template-columns: repeat(8, 1fr);
 }
 
+.activity-board-picture--7 {
+  grid-template-columns: repeat(7, 1fr);
+}
+
 .activity-board-picture span {
   border: 1px solid rgb(53 86 60 / 44%);
   background: var(--moss);
@@ -557,6 +561,30 @@ h2 {
   transition: transform 360ms ease;
 }
 
+.jungle-board {
+  --board-border-size: 4px;
+  display: grid;
+  width: min(100%, 344px);
+  aspect-ratio: 7 / 9;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  overflow: hidden;
+  border: var(--board-border-size) solid var(--bamboo-ink);
+  border-radius: 12px;
+  background: var(--bamboo-ink);
+  transition: transform 360ms ease;
+}
+
+.jungle-board.board-target-48 {
+  --target-board-width: calc(48px * 7);
+  --target-board-height: calc(48px * 9);
+  width: min(100%, var(--target-board-width));
+  height: min(calc(100vw * 9 / 7), var(--target-board-height));
+  border: 0;
+  outline: var(--board-border-size) solid var(--bamboo-ink);
+  outline-offset: calc(var(--board-border-size) * -1);
+}
+
 .board-target-48 {
   --target-cell-size: 48px;
   --target-board-size: calc(
@@ -582,6 +610,68 @@ h2 {
 
 .board-cell:nth-child(even) {
   background: #8db975;
+}
+
+.jungle-board .board-cell {
+  overflow: hidden;
+  background: #a8c979;
+}
+
+.jungle-board .terrain-water {
+  background: #9edbe4;
+}
+
+.jungle-board .terrain-trap {
+  background: #f2c98c;
+}
+
+.jungle-board .terrain-den {
+  background: var(--parchment);
+}
+
+.terrain-cue {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgb(53 86 60 / 54%);
+  font-size: clamp(1rem, 5vw, 1.65rem);
+  font-weight: 950;
+  line-height: 1;
+}
+
+.animal-piece {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 82%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 50%;
+  font-family: BiauKai, "DFKai-SB", sans-serif;
+  font-size: clamp(0.85rem, 4.7vw, 1.45rem);
+  font-weight: 950;
+  box-shadow: 0 2px 0 rgb(53 86 60 / 28%);
+}
+
+.animal-first {
+  color: var(--parchment);
+  background: var(--bamboo-ink);
+}
+
+.animal-second {
+  color: var(--bamboo-ink);
+  background: var(--sunshine);
+}
+
+.jungle-board .board-cell[aria-pressed="true"] .animal-piece {
+  outline: 4px solid var(--coral);
+  outline-offset: -1px;
+}
+
+.lesson-paw {
+  font-size: 1.8rem;
 }
 
 .board-cell:disabled {
@@ -804,6 +894,12 @@ h2 {
     width: min(100%, var(--target-board-size));
     max-width: none;
     border-width: var(--board-border-size);
+    border-radius: 0;
+  }
+
+  .jungle-board.board-target-48 {
+    --board-border-size: 3px;
+    width: min(100%, var(--target-board-width));
     border-radius: 0;
   }
 }
