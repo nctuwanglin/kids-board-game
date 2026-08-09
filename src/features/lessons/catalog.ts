@@ -37,6 +37,12 @@ export interface JungleLesson {
   readonly initialState: JungleState;
   readonly goal: string;
   readonly voiceKey: string;
+  readonly activity: {
+    readonly title: string;
+    readonly detail: string;
+    readonly pictogram: string;
+    readonly cueLabel: string;
+  };
   readonly successPredicate: (state: JungleState) => boolean;
   readonly nextLessonId?: JungleLessonId;
 }
@@ -99,22 +105,13 @@ const reversiLessons: readonly ReversiLesson[] = [
   },
 ] as const;
 
-const junglePiecesState = createJungleState([
-  { animal: 'rat', player: 'first', row: 6, col: 6 },
-  { animal: 'cat', player: 'first', row: 7, col: 1 },
-  { animal: 'lion', player: 'first', row: 8, col: 6 },
-  { animal: 'elephant', player: 'first', row: 6, col: 0 },
-  { animal: 'rat', player: 'second', row: 2, col: 0 },
-  { animal: 'cat', player: 'second', row: 1, col: 5 },
-  { animal: 'lion', player: 'second', row: 0, col: 0 },
-  { animal: 'elephant', player: 'second', row: 2, col: 6 },
-]);
+const junglePiecesState = createJungleState();
 const jungleTerrainState = createJungleState([
   { animal: 'rat', player: 'first', row: 3, col: 0 },
   { animal: 'lion', player: 'first', row: 2, col: 1 },
   { animal: 'cat', player: 'first', row: 2, col: 3 },
   { animal: 'rat', player: 'second', row: 5, col: 6 },
-  { animal: 'tiger', player: 'second', row: 6, col: 5 },
+  { animal: 'tiger', player: 'first', row: 6, col: 5 },
   { animal: 'cat', player: 'second', row: 6, col: 3 },
 ]);
 const jungleMiniState = createJungleState([
@@ -129,6 +126,26 @@ const jungleMiniState = createJungleState([
 ]);
 const jungleFullState = createJungleState();
 
+function junglePiecePosition(state: JungleState, animal: 'rat' | 'lion' | 'tiger') {
+  for (let row = 0; row < state.pieces.length; row += 1) {
+    for (let col = 0; col < state.pieces[row].length; col += 1) {
+      const piece = state.pieces[row][col];
+      if (piece?.player === 'first' && piece.animal === animal) return { row, col };
+    }
+  }
+  return undefined;
+}
+
+function completedTerrainMove(state: JungleState): boolean {
+  const rat = junglePiecePosition(state, 'rat');
+  if (rat && state.terrain[rat.row][rat.col].kind === 'water') return true;
+  return (['lion', 'tiger'] as const).some((animal) => {
+    const before = junglePiecePosition(jungleTerrainState, animal);
+    const after = junglePiecePosition(state, animal);
+    return before && after && Math.abs(before.row - after.row) + Math.abs(before.col - after.col) > 1;
+  });
+}
+
 const jungleLessons: readonly JungleLesson[] = [
   {
     id: 'jungle-pieces',
@@ -136,6 +153,12 @@ const jungleLessons: readonly JungleLesson[] = [
     initialState: junglePiecesState,
     goal: '認識八種動物的強弱，選一隻動物走一步',
     voiceKey: 'lesson.jungle.pieces',
+    activity: {
+      title: '八獸認識站',
+      detail: '從老鼠一路認識到大象',
+      pictogram: '鼠貓狗狼豹虎獅象',
+      cueLabel: '八獸階級圖',
+    },
     successPredicate: (state) => state.turn !== junglePiecesState.turn,
     nextLessonId: 'jungle-terrain',
   },
@@ -145,7 +168,13 @@ const jungleLessons: readonly JungleLesson[] = [
     initialState: jungleTerrainState,
     goal: '讓老鼠游水，或讓獅虎跳過河流',
     voiceKey: 'lesson.jungle.terrain',
-    successPredicate: (state) => state.turn !== jungleTerrainState.turn,
+    activity: {
+      title: '地形與跳河小教室',
+      detail: '練習游進河流和跳過河流',
+      pictogram: '≋ △ ⌂',
+      cueLabel: '河流陷阱獸穴圖',
+    },
+    successPredicate: completedTerrainMove,
     nextLessonId: 'jungle-mini',
   },
   {
@@ -154,6 +183,12 @@ const jungleLessons: readonly JungleLesson[] = [
     initialState: jungleMiniState,
     goal: '用鼠、象、獅、虎完成一局迷你鬥獸棋',
     voiceKey: 'lesson.jungle.mini',
+    activity: {
+      title: '四獸迷你對局',
+      detail: '只用鼠、象、獅、虎完成一局',
+      pictogram: '鼠 象 獅 虎',
+      cueLabel: '四獸圖',
+    },
     successPredicate: (state) => jungleRules.result(state).status !== 'playing',
     nextLessonId: 'jungle-full',
   },
@@ -163,6 +198,12 @@ const jungleLessons: readonly JungleLesson[] = [
     initialState: jungleFullState,
     goal: '進入對手獸穴，或吃完對手的動物',
     voiceKey: 'lesson.jungle.full',
+    activity: {
+      title: '7×9 完整對局',
+      detail: '帶八種動物走進對面獸穴',
+      pictogram: '八獸 7×9',
+      cueLabel: '完整獸陣圖',
+    },
     successPredicate: (state) => jungleRules.result(state).status !== 'playing',
   },
 ] as const;

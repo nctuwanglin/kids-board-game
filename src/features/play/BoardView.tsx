@@ -7,6 +7,7 @@ export interface BoardCellViewModel {
   readonly pieceClassName?: string;
   readonly label?: string;
   readonly terrain?: 'land' | 'water' | 'trap' | 'den';
+  readonly terrainOwner?: 'first' | 'second';
   readonly terrainCue?: string;
   readonly selected: boolean;
   readonly legalDestination: boolean;
@@ -63,7 +64,7 @@ export function BoardView({
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.legalDestination ? ' legal-cell' : ''}`}
+          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.legalDestination ? ' legal-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"

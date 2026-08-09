@@ -167,7 +167,7 @@ function movesForPiece(state: JungleState, from: Position): readonly JungleMove[
   return moves;
 }
 
-function legalMoves(state: JungleState): readonly JungleMove[] {
+function rawLegalMoves(state: JungleState): readonly JungleMove[] {
   const moves: JungleMove[] = [];
   for (let row = 0; row < JUNGLE_ROWS; row += 1) {
     for (let col = 0; col < JUNGLE_COLS; col += 1) {
@@ -182,7 +182,13 @@ function validateTerrain(value: unknown): value is JungleState['terrain'] {
   return value.every((row, rowIndex) => Array.isArray(row) && row.length === JUNGLE_COLS
     && row.every((cell, colIndex) => {
       if (typeof cell !== 'object' || cell === null || Array.isArray(cell)) return false;
-      return JSON.stringify(cell) === JSON.stringify(terrainAt(rowIndex, colIndex));
+      const candidate = cell as { kind?: unknown; owner?: unknown };
+      const expected = terrainAt(rowIndex, colIndex);
+      if (candidate.kind !== expected.kind) return false;
+      if (expected.kind === 'trap' || expected.kind === 'den') {
+        return candidate.owner === expected.owner;
+      }
+      return candidate.owner === undefined;
     }));
 }
 
@@ -201,14 +207,33 @@ export function countJunglePieces(state: JungleState, player: Player): number {
   return state.pieces.flat().filter((piece) => piece?.player === player).length;
 }
 
+function jungleResult(state: JungleState): ReturnType<GameRules<JungleState, JungleMove>['result']> {
+  for (let row = 0; row < JUNGLE_ROWS; row += 1) {
+    for (let col = 0; col < JUNGLE_COLS; col += 1) {
+      const terrain = state.terrain[row][col];
+      const piece = state.pieces[row][col];
+      if (terrain.kind === 'den' && piece && piece.player !== terrain.owner) {
+        return { status: 'win', winner: piece.player };
+      }
+    }
+  }
+  const firstCount = countJunglePieces(state, 'first');
+  const secondCount = countJunglePieces(state, 'second');
+  if (firstCount === 0 && secondCount === 0) return { status: 'draw' };
+  if (firstCount === 0) return { status: 'win', winner: 'second' };
+  if (secondCount === 0) return { status: 'win', winner: 'first' };
+  if (rawLegalMoves(state).length === 0) return { status: 'win', winner: other(state.turn) };
+  return { status: 'playing' };
+}
+
 export const jungleRules: GameRules<JungleState, JungleMove> = {
   id: 'jungle',
   initialState: () => createJungleState(),
   currentPlayer: (state) => state.turn,
-  legalMoves,
+  legalMoves: (state) => jungleResult(state).status === 'playing' ? rawLegalMoves(state) : [],
   isSameMove: (a, b) => samePosition(a.from, b.from) && samePosition(a.to, b.to),
   applyMove: (state, move) => {
-    if (!legalMoves(state).some((candidate) => jungleRules.isSameMove(candidate, move))) {
+    if (!jungleRules.legalMoves(state).some((candidate) => jungleRules.isSameMove(candidate, move))) {
       throw new Error('Illegal move');
     }
     const rows = state.pieces.map((row) => [...row]);
@@ -216,23 +241,7 @@ export const jungleRules: GameRules<JungleState, JungleMove> = {
     rows[move.from.row][move.from.col] = null;
     return { pieces: rows, terrain: cloneTerrain(state.terrain), turn: other(state.turn) };
   },
-  result: (state) => {
-    for (let row = 0; row < JUNGLE_ROWS; row += 1) {
-      for (let col = 0; col < JUNGLE_COLS; col += 1) {
-        const terrain = state.terrain[row][col];
-        const piece = state.pieces[row][col];
-        if (terrain.kind === 'den' && piece && piece.player !== terrain.owner) {
-          return { status: 'win', winner: piece.player };
-        }
-      }
-    }
-    const firstCount = countJunglePieces(state, 'first');
-    const secondCount = countJunglePieces(state, 'second');
-    if (firstCount === 0 && secondCount === 0) return { status: 'draw' };
-    if (firstCount === 0) return { status: 'win', winner: 'second' };
-    if (secondCount === 0) return { status: 'win', winner: 'first' };
-    return { status: 'playing' };
-  },
+  result: jungleResult,
   serialize: (state) => ({
     pieces: state.pieces.map((row) => row.map((piece) => piece ? { ...piece } : null)),
     terrain: cloneTerrain(state.terrain),

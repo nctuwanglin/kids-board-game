@@ -60,8 +60,48 @@ const ANIMAL_VIEW: Readonly<Record<Animal, { glyph: string; name: string }>> = {
   elephant: { glyph: '象', name: '大象' },
 };
 
-function asRules<S, M>(rules: GameRules<S, M>): GameRules<unknown, unknown> {
-  return rules as unknown as GameRules<unknown, unknown>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPosition(value: unknown): value is Position {
+  return isRecord(value) && Number.isInteger(value.row) && Number.isInteger(value.col);
+}
+
+function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
+  try {
+    rules.deserialize(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function eraseRules<S, M>(
+  id: 'reversi' | 'jungle',
+  rules: GameRules<S, M>,
+  isMove: (value: unknown) => value is M,
+): GameRules<unknown, unknown> {
+  const requireState = (state: unknown): S => {
+    if (!stateGuard(rules, state)) throw new Error(`Invalid ${id} adapter state`);
+    return state;
+  };
+  const requireMove = (move: unknown): M => {
+    if (!isMove(move)) throw new Error(`Invalid ${id} adapter move`);
+    return move;
+  };
+  return {
+    id: rules.id,
+    initialState: rules.initialState,
+    currentPlayer: (state) => rules.currentPlayer(requireState(state)),
+    legalMoves: (state) => rules.legalMoves(requireState(state)),
+    isSameMove: (a, b) => rules.isSameMove(requireMove(a), requireMove(b)),
+    applyMove: (state, move) => rules.applyMove(requireState(state), requireMove(move)),
+    result: (state) => rules.result(requireState(state)),
+    serialize: (state) => rules.serialize(requireState(state)),
+    deserialize: (value) => rules.deserialize(value),
+    playerAt: (state, position) => rules.playerAt(requireState(state), position),
+  };
 }
 
 function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: string; voiceKey: string; successPredicate: (state: S) => boolean }[]): readonly PlayLesson[] {
@@ -95,9 +135,11 @@ function jungleCells(
   return state.pieces.flatMap((row, rowIndex) => row.map((piece, colIndex) => {
     const position = { row: rowIndex, col: colIndex };
     const terrain = state.terrain[rowIndex][colIndex];
+    const ownerName = 'owner' in terrain ? (terrain.owner === 'first' ? '綠方' : '金方') : '';
     const terrainName = terrain.kind === 'water' ? '河流'
-      : terrain.kind === 'trap' ? '陷阱'
-        : terrain.kind === 'den' ? '獸穴' : '草地';
+      : terrain.kind === 'trap' ? `${ownerName}陷阱`
+        : terrain.kind === 'den' ? `${ownerName}獸穴` : '草地';
+    const ownerMark = 'owner' in terrain ? (terrain.owner === 'first' ? '▲' : '▼') : '';
     const pieceView = piece ? ANIMAL_VIEW[piece.animal] : undefined;
     return {
       position,
@@ -108,7 +150,10 @@ function jungleCells(
         ? `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${piece.player === 'first' ? '綠方' : '金方'}${pieceView?.name}，${terrainName}`
         : `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${terrainName}`,
       terrain: terrain.kind,
-      terrainCue: terrain.kind === 'water' ? '≋' : terrain.kind === 'trap' ? '×' : terrain.kind === 'den' ? '⌂' : undefined,
+      terrainOwner: 'owner' in terrain ? terrain.owner : undefined,
+      terrainCue: terrain.kind === 'water' ? '≋'
+        : terrain.kind === 'trap' ? (terrain.owner === 'first' ? '△' : '▽')
+          : terrain.kind === 'den' ? `⌂${ownerMark}` : undefined,
       selected: session.selected?.row === rowIndex && session.selected.col === colIndex,
       legalDestination: legal.some((move) => move.to.row === rowIndex && move.to.col === colIndex),
     };
@@ -117,7 +162,7 @@ function jungleCells(
 
 const reversiAdapter: GameAdapter = {
   id: 'reversi',
-  rules: asRules<ReversiState, ReversiMove>(reversiRules),
+  rules: eraseRules<ReversiState, ReversiMove>('reversi', reversiRules, isPosition),
   lessons: asLessons<ReversiState>(LESSONS.reversi as readonly ReversiLesson[]),
   evaluate: evaluateReversi as (state: unknown, perspective: Player) => number,
   title: '黑白竹谷棋局',
@@ -148,7 +193,9 @@ const reversiAdapter: GameAdapter = {
 
 const jungleAdapter: GameAdapter = {
   id: 'jungle',
-  rules: asRules<JungleState, JungleMove>(jungleRules),
+  rules: eraseRules<JungleState, JungleMove>('jungle', jungleRules, (move): move is JungleMove => (
+    isRecord(move) && isPosition(move.from) && isPosition(move.to)
+  )),
   lessons: asLessons<JungleState>(LESSONS.jungle as readonly JungleLesson[]),
   evaluate: evaluateJungle as (state: unknown, perspective: Player) => number,
   title: '勇者草原棋局',

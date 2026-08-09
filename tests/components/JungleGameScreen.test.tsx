@@ -7,33 +7,73 @@ import { createDefaultAppData } from '../../src/core/storage/schema';
 import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { GameScreen } from '../../src/features/play/GameScreen';
 import { createJungleState, jungleRules } from '../../src/games/jungle/rules';
+import { LESSONS, type JungleLessonId } from '../../src/features/lessons/catalog';
 
 const appCss = readFileSync('src/app/app.css', 'utf8');
 const STORAGE_KEY = 'qiqi-forest:v1';
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
+  writes = 0;
   getItem(key: string) { return this.values.get(key) ?? null; }
-  setItem(key: string, value: string) { this.values.set(key, value); }
+  setItem(key: string, value: string) { this.writes += 1; this.values.set(key, value); }
   removeItem(key: string) { this.values.delete(key); }
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+});
 
-it('routes the Jungle kingdom into lesson and full 7×9 play for both mode choices', async () => {
+const JUNGLE_ACTIVITY_CASES: readonly {
+  id: JungleLessonId;
+  title: string;
+  cueLabel: string;
+}[] = [
+  { id: 'jungle-pieces', title: '八獸認識站', cueLabel: '八獸階級圖' },
+  { id: 'jungle-terrain', title: '地形與跳河小教室', cueLabel: '河流陷阱獸穴圖' },
+  { id: 'jungle-mini', title: '四獸迷你對局', cueLabel: '四獸圖' },
+  { id: 'jungle-full', title: '7×9 完整對局', cueLabel: '完整獸陣圖' },
+];
+
+it('shows four visually distinct Jungle stages from catalog metadata', async () => {
   const user = userEvent.setup();
-  const app = render(<App storage={new MemoryStorage()} />);
+  render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
-  expect(screen.getByRole('button', { name: /地形與跳河小教室/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /7×9 完整對局/ })).toBeVisible();
-  await user.click(screen.getByRole('button', { name: /地形與跳河小教室/ }));
-  expect(screen.getByRole('heading', { name: '勇者草原棋局' })).toBeVisible();
-  expect(within(screen.getByRole('grid', { name: '鬥獸棋棋盤' })).getAllByRole('gridcell')).toHaveLength(63);
 
-  app.unmount();
+  for (const activity of JUNGLE_ACTIVITY_CASES) {
+    expect(screen.getByRole('button', { name: new RegExp(activity.title) })).toBeVisible();
+    expect(screen.getByRole('img', { name: activity.cueLabel })).toBeVisible();
+  }
+  expect(new Set(JUNGLE_ACTIVITY_CASES.map(({ cueLabel }) => (
+    screen.getByRole('img', { name: cueLabel }).textContent
+  ))).size).toBe(4);
+});
+
+it.each(JUNGLE_ACTIVITY_CASES)('routes $id with its goal and isolated save key', async ({ id, title }) => {
+  const user = userEvent.setup();
+  const storage = new MemoryStorage();
+  render(<App storage={storage} />);
+
+  await user.click(screen.getByRole('button', { name: /勇者草原/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  await user.click(screen.getByRole('button', { name: new RegExp(title) }));
+
+  const lesson = LESSONS.jungle.find((candidate) => candidate.id === id)!;
+  expect(screen.getByText(`任務：${lesson.goal}`)).toBeVisible();
+  expect(screen.getAllByRole('gridcell')).toHaveLength(63);
+  fireEvent.click(screen.getAllByLabelText(/綠方/)[0]);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(saved.savedGames[`jungle:local-two-player:${id}`]).toBeDefined();
+});
+
+it('routes full Jungle play through single-player mode', async () => {
+  const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
+
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
   await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
   await user.click(screen.getByRole('button', { name: /一起練習/ }));
@@ -45,12 +85,23 @@ it('renders non-color terrain cues and distinct named animal pictograms', () => 
   render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
 
   expect(screen.getAllByText('≋').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('×').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('⌂').length).toBeGreaterThan(0);
   expect(screen.getByLabelText(/第 7 列第 7 格，綠方老鼠/)).toBeVisible();
   expect(screen.getByLabelText(/第 7 列第 1 格，綠方大象/)).toBeVisible();
   expect(screen.getByLabelText(/第 9 列第 1 格，綠方老虎/)).toBeVisible();
   expect(screen.getByLabelText(/第 9 列第 7 格，綠方獅子/)).toBeVisible();
+});
+
+it('shows stable non-color owner cues and labels for both traps and dens', () => {
+  render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
+
+  expect(screen.getAllByText('△')).toHaveLength(3);
+  expect(screen.getAllByText('▽')).toHaveLength(3);
+  expect(screen.getByText('⌂▲')).toBeVisible();
+  expect(screen.getByText('⌂▼')).toBeVisible();
+  expect(screen.getAllByLabelText(/綠方陷阱/)).toHaveLength(3);
+  expect(screen.getAllByLabelText(/金方陷阱/)).toHaveLength(3);
+  expect(screen.getByLabelText(/綠方獸穴/)).toBeVisible();
+  expect(screen.getByLabelText(/金方獸穴/)).toBeVisible();
 });
 
 it('selects a Jungle animal, highlights only its legal destinations, saves, and hands off locally', async () => {
@@ -95,6 +146,60 @@ it('keeps Jungle input locked through NPC ownership and returns a legal move', a
   expect(restored.turn).toBe('first');
 });
 
+it('ends on an opponent-den win and prevents every later move or save', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['jungle:local-two-player:free'] = {
+    mode: 'local-two-player', lessonId: null,
+    state: jungleRules.serialize(createJungleState([
+      { animal: 'cat', player: 'first', row: 1, col: 3 },
+      { animal: 'rat', player: 'second', row: 8, col: 6 },
+    ])),
+    history: [],
+  };
+  saveAppData(storage, data);
+  render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+
+  const board = screen.getByRole('grid', { name: '鬥獸棋棋盤' });
+  fireEvent.click(within(board).getAllByRole('gridcell')[10]);
+  fireEvent.click(within(board).getAllByRole('gridcell')[3]);
+
+  expect(screen.getByRole('status', { name: '棋局結束' })).toHaveTextContent('綠方獲勝');
+  expect(screen.queryByText('換你囉')).not.toBeInTheDocument();
+  expect(screen.getByRole('img', { name: '勝利獎盃' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '再玩一次' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '回森林地圖' })).toBeVisible();
+  expect(screen.getAllByRole('gridcell').every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getByRole('button', { name: '小兔子提示' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '悔棋' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '暫停' })).toBeDisabled();
+
+  const writesAfterWin = storage.writes;
+  const savedAfterWin = storage.getItem(STORAGE_KEY);
+  fireEvent.click(within(board).getAllByRole('gridcell')[4]);
+  expect(storage.writes).toBe(writesAfterWin);
+  expect(storage.getItem(STORAGE_KEY)).toBe(savedAfterWin);
+});
+
+it('shows a terminal winner instead of scheduling play when the side to move has no move', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['jungle:single:free'] = {
+    mode: 'single', lessonId: null,
+    state: jungleRules.serialize(createJungleState([
+      { animal: 'cat', player: 'second', row: 8, col: 6 },
+      { animal: 'elephant', player: 'first', row: 8, col: 5 },
+      { animal: 'elephant', player: 'first', row: 7, col: 6 },
+    ], 'second')),
+    history: [],
+  };
+  saveAppData(storage, data);
+  render(<GameScreen gameId="jungle" mode="single" npcDifficulty="expert" storage={storage} />);
+
+  expect(screen.getByRole('status', { name: '棋局結束' })).toHaveTextContent('綠方獲勝');
+  expect(screen.queryByText('森林夥伴正在想')).not.toBeInTheDocument();
+});
+
 it('isolates Jungle free, lesson, and Reversi save contexts', () => {
   vi.useFakeTimers();
   const storage = new MemoryStorage();
@@ -126,4 +231,16 @@ it('exposes the phone 48px-target contract for all 63 cells on the 336px-wide Ju
   expect(appCss).toMatch(/\.jungle-board[\s\S]*?grid-template-columns: repeat\(7,/);
   expect(appCss).toMatch(/\.jungle-board\.board-target-48[\s\S]*?--target-board-width: calc\(48px \* 7\)/);
   expect(appCss).toMatch(/\.jungle-board\.board-target-48[\s\S]*?width: min\(100%, var\(--target-board-width\)\)/);
+  expect(appCss).toContain('--jungle-playable-min: 336px');
+  expect(appCss).not.toContain('min-width: 320px');
+});
+
+it('shows a non-interactive rabbit width notice below 336px with no gameplay cells', () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 335 });
+  render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
+
+  expect(screen.getByRole('status', { name: '需要較寬的畫面' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '轉動畫面的小兔子' })).toBeVisible();
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  expect(screen.queryAllByRole('gridcell')).toHaveLength(0);
 });

@@ -135,6 +135,9 @@ export function GameScreen({
   const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showHandoff, setShowHandoff] = useState(false);
+  const [jungleTooNarrow, setJungleTooNarrow] = useState(
+    () => gameId === 'jungle' && typeof window !== 'undefined' && window.innerWidth < 336,
+  );
   const [rotateTwoPlayerBoard] = useState(
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
@@ -145,6 +148,14 @@ export function GameScreen({
   const npcOwnsTurn = mode === 'single'
     && session.result.status === 'playing'
     && currentPlayer === 'second';
+  const gameFinished = session.result.status !== 'playing';
+
+  useEffect(() => {
+    if (gameId !== 'jungle') return undefined;
+    const updateWidth = () => setJungleTooNarrow(window.innerWidth < 336);
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [gameId]);
 
   const save = (nextSession: GameSession<unknown, unknown>) => {
     const result = persistSession(adapter, storage, nextSession, mode, lesson, initialLesson);
@@ -185,6 +196,7 @@ export function GameScreen({
   };
 
   const handleCellPress = (position: Position) => {
+    if (gameFinished || jungleTooNarrow) return;
     if (adapter.requiresSelection
       && adapter.rules.playerAt(session.state, position) === currentPlayer) {
       const nextSession = selectPosition(session, position);
@@ -207,7 +219,11 @@ export function GameScreen({
     }
     setShakeMarker(0);
     setSession(result.session);
-    if (mode === 'local-two-player') setShowHandoff(true);
+    if (mode === 'local-two-player' && result.session.result.status === 'playing') {
+      setShowHandoff(true);
+    } else {
+      setShowHandoff(false);
+    }
     setShowLegalMoves(!lesson);
     setMessage(lesson && lessonSucceeded(lesson, result.session.state)
       ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
@@ -254,18 +270,21 @@ export function GameScreen({
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
           <p className="current-player" aria-live="polite">
-            {npcOwnsTurn ? '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
+            {gameFinished ? '棋局結束' : npcOwnsTurn ? '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
           </p>
           <p aria-live="polite" className="rabbit-coach">
             <span aria-hidden="true" className="coach-rabbit">🐰</span>
             <span>{message}</span>
           </p>
           {lesson && (
+            <p className="lesson-goal">任務：{lesson.goal}</p>
+          )}
+          {lesson && (
             <button
               className="lesson-piece-control"
               type="button"
               aria-pressed={showLegalMoves}
-              disabled={paused || npcOwnsTurn || showHandoff}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished || jungleTooNarrow}
               onClick={() => {
                 setShowLegalMoves(true);
                 setShakeMarker(0);
@@ -280,9 +299,15 @@ export function GameScreen({
           )}
         </section>
         <section className="board-panel" aria-label="棋盤區">
-          <BoardView
+          {jungleTooNarrow ? (
+            <div aria-label="需要較寬的畫面" className="width-notice" role="status">
+              <span aria-label="轉動畫面的小兔子" role="img">🐰↻</span>
+              <strong>請把裝置轉成橫向</strong>
+              <p>鬥獸棋需要至少 336px，才能讓每個棋格保持 48px。</p>
+            </div>
+          ) : <BoardView
             cells={adapter.cells(session, showLegalMoves)}
-            disabled={paused || npcOwnsTurn || showHandoff}
+            disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
             rotated={mode === 'local-two-player' && rotateTwoPlayerBoard && currentPlayer === 'second'}
             size={adapter.cols(session.state)}
             rows={adapter.rows(session.state)}
@@ -292,20 +317,39 @@ export function GameScreen({
             target48={adapter.id === 'jungle' || adapter.cols(session.state) === 8}
             shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
-          />
+          />}
         </section>
       </div>
-      <footer className="game-tools">
-        <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn} onClick={handleHint}>
+      {!jungleTooNarrow && <footer className="game-tools">
+        <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn || gameFinished} onClick={handleHint}>
           <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>
         </button>
-        <button aria-label="悔棋" type="button" disabled={npcOwnsTurn} onClick={handleUndo}>
+        <button
+          aria-label="悔棋"
+          type="button"
+          disabled={npcOwnsTurn || (gameFinished && adapter.id === 'jungle')}
+          onClick={handleUndo}
+        >
           <span role="img" aria-label="悔棋腳印">↶</span><span>悔棋</span>
         </button>
-        <button aria-label="暫停" type="button" onClick={() => setPaused(true)}>
+        <button aria-label="暫停" type="button" disabled={gameFinished} onClick={() => setPaused(true)}>
           <span role="img" aria-label="暫停樹樁">Ⅱ</span><span>暫停</span>
         </button>
-      </footer>
+      </footer>}
+      {gameFinished && !jungleTooNarrow && (
+        <section aria-label="棋局結束" className="game-over-card" role="status">
+          <span aria-label={session.result.status === 'draw' ? '平手樹葉' : '勝利獎盃'} role="img">
+            {session.result.status === 'draw' ? '🍃' : '🏆'}
+          </span>
+          <strong>{session.result.status === 'draw'
+            ? '這局平手'
+            : `${adapter.id === 'jungle'
+              ? session.result.winner === 'first' ? '綠方' : '金方'
+              : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
+          <button type="button" onClick={handleRestart}>再玩一次</button>
+          <button type="button" onClick={onExit}>回森林地圖</button>
+        </section>
+      )}
       {paused && (
         <section aria-labelledby="pause-title" className="pause-layer" role="dialog" aria-modal="true">
           <div className="pause-card">

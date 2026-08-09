@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getGameRules } from '../../src/core/game/registry';
 import { findNpcMove } from '../../src/core/npc/search';
 import { LESSONS } from '../../src/features/lessons/catalog';
+import { gameAdapterFor } from '../../src/features/play/gameAdapters';
 import { evaluateJungle } from '../../src/games/jungle/evaluate';
 import {
   createJungleState,
@@ -10,6 +11,7 @@ import {
   type JungleMove,
   type JunglePlacement,
 } from '../../src/games/jungle/rules';
+import { reversiRules } from '../../src/games/reversi/rules';
 
 function state(
   placements: readonly JunglePlacement[],
@@ -63,8 +65,8 @@ describe('Jungle rules', () => {
   });
 
   it.each(['lion', 'tiger'] as const)('%s jumps across an empty river', (animal) => {
-    expect(hasMove(state([first(animal, 3, 0)]), [3, 0], [3, 3])).toBe(true);
-    expect(hasMove(state([first(animal, 2, 1)]), [2, 1], [6, 1])).toBe(true);
+    expect(hasMove(state([first(animal, 3, 0), second('cat', 8, 6)]), [3, 0], [3, 3])).toBe(true);
+    expect(hasMove(state([first(animal, 2, 1), second('cat', 8, 6)]), [2, 1], [6, 1])).toBe(true);
   });
 
   it('blocks a lion river jump when a rat occupies the path', () => {
@@ -73,9 +75,9 @@ describe('Jungle rules', () => {
   });
 
   it('only permits rats to enter water', () => {
-    expect(hasMove(state([first('rat', 3, 0)]), [3, 0], [3, 1])).toBe(true);
-    expect(hasMove(state([first('dog', 3, 0)]), [3, 0], [3, 1])).toBe(false);
-    expect(hasMove(state([first('lion', 2, 1)]), [2, 1], [3, 1])).toBe(false);
+    expect(hasMove(state([first('rat', 3, 0), second('cat', 8, 6)]), [3, 0], [3, 1])).toBe(true);
+    expect(hasMove(state([first('dog', 3, 0), second('cat', 8, 6)]), [3, 0], [3, 1])).toBe(false);
+    expect(hasMove(state([first('lion', 2, 1), second('cat', 8, 6)]), [2, 1], [3, 1])).toBe(false);
   });
 
   it('weakens a piece only in the opponent trap', () => {
@@ -111,6 +113,17 @@ describe('Jungle rules', () => {
     expect(jungleRules.result(won)).toEqual({ status: 'win', winner: 'first' });
   });
 
+  it('awards the win when the side to move has pieces but no legal move', () => {
+    const immobilized = state([
+      first('cat', 0, 0),
+      second('elephant', 0, 1),
+      second('elephant', 1, 0),
+    ]);
+
+    expect(jungleRules.legalMoves(immobilized)).toEqual([]);
+    expect(jungleRules.result(immobilized)).toEqual({ status: 'win', winner: 'second' });
+  });
+
   it('rejects illegal moves and applies legal moves without mutating nested state', () => {
     const before = state([first('dog', 4, 3), second('cat', 3, 3)]);
     const serialized = jungleRules.serialize(before);
@@ -135,6 +148,10 @@ describe('Jungle rules', () => {
     expect(restored.terrain).not.toBe(original.terrain);
 
     const valid = jungleRules.serialize(original) as { pieces: unknown; terrain: unknown; turn: unknown };
+    const reorderedTerrain = structuredClone(valid) as typeof valid;
+    const terrainRows = reorderedTerrain.terrain as Record<string, unknown>[][];
+    terrainRows[0][3] = { owner: 'second', kind: 'den' };
+    expect(jungleRules.deserialize(reorderedTerrain)).toEqual(original);
     expect(() => jungleRules.deserialize({ ...valid, turn: 'third' })).toThrow('Invalid Jungle');
     expect(() => jungleRules.deserialize({ ...valid, pieces: [] })).toThrow('Invalid Jungle');
     expect(() => jungleRules.deserialize({ ...valid, pieces: [[{ animal: 'dragon', player: 'first' }]] }))
@@ -195,6 +212,39 @@ describe('Jungle lessons', () => {
     expect(LESSONS.jungle.every(({ goal }) => goal.length > 0)).toBe(true);
   });
 
+  it('introduces all eight ranks and only completes the pieces lesson after a move', () => {
+    const pieces = LESSONS.jungle.find(({ id }) => id === 'jungle-pieces')!;
+    const animals = new Set(pieces.initialState.pieces.flat().flatMap((piece) => piece ? [piece.animal] : []));
+    expect(animals).toEqual(new Set([
+      'rat', 'cat', 'dog', 'wolf', 'leopard', 'tiger', 'lion', 'elephant',
+    ]));
+    expect(pieces.successPredicate(pieces.initialState)).toBe(false);
+    const afterMove = jungleRules.applyMove(pieces.initialState, jungleRules.legalMoves(pieces.initialState)[0]);
+    expect(pieces.successPredicate(afterMove)).toBe(true);
+  });
+
+  it('completes terrain only for water entry or a river jump, not an ordinary move', () => {
+    const terrain = LESSONS.jungle.find(({ id }) => id === 'jungle-terrain')!;
+    const ordinary = jungleRules.applyMove(terrain.initialState, {
+      from: { row: 2, col: 3 }, to: { row: 2, col: 2 },
+    });
+    const water = jungleRules.applyMove(terrain.initialState, {
+      from: { row: 3, col: 0 }, to: { row: 3, col: 1 },
+    });
+    const jump = jungleRules.applyMove(terrain.initialState, {
+      from: { row: 2, col: 1 }, to: { row: 6, col: 1 },
+    });
+    const tigerJump = jungleRules.applyMove(terrain.initialState, {
+      from: { row: 6, col: 5 }, to: { row: 2, col: 5 },
+    });
+
+    expect(terrain.successPredicate(terrain.initialState)).toBe(false);
+    expect(terrain.successPredicate(ordinary)).toBe(false);
+    expect(terrain.successPredicate(water)).toBe(true);
+    expect(terrain.successPredicate(jump)).toBe(true);
+    expect(terrain.successPredicate(tigerJump)).toBe(true);
+  });
+
   it('uses only rat, elephant, lion and tiger in mini while keeping the official terrain', () => {
     const mini = LESSONS.jungle.find(({ id }) => id === 'jungle-mini');
     expect(mini).toBeDefined();
@@ -202,5 +252,15 @@ describe('Jungle lessons', () => {
     expect(animals).toEqual(new Set(['rat', 'elephant', 'lion', 'tiger']));
     expect(mini?.initialState.terrain).toEqual(jungleRules.initialState().terrain);
     expect(hasMove(mini!.initialState, [3, 0], [3, 3])).toBe(true);
+  });
+});
+
+describe('runtime game adapter boundary', () => {
+  it('rejects a mismatched state and move with clear game-specific errors', () => {
+    const adapter = gameAdapterFor('jungle');
+    expect(() => adapter.rules.legalMoves(reversiRules.initialState()))
+      .toThrow('Invalid jungle adapter state');
+    expect(() => adapter.rules.applyMove(jungleRules.initialState(), { row: 2, col: 3 }))
+      .toThrow('Invalid jungle adapter move');
   });
 });

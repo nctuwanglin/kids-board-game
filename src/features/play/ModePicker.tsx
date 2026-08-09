@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { GameMode } from '../../core/game/types';
 import type { NpcDifficulty } from '../../core/npc/search';
-import type { GameLessonId } from '../lessons/catalog';
+import { LESSONS, type GameLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
   gameId?: 'reversi' | 'jungle';
@@ -47,6 +47,7 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
   const [pendingMode, setPendingMode] = useState<PendingMode | null>(null);
 
   if (pendingMode) {
+    const jungleActivities = gameId === 'jungle' ? LESSONS.jungle : [];
     return (
       <main className="mode-picker activity-picker">
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
@@ -60,28 +61,45 @@ export function ModePicker({ gameId = 'reversi', gameName, onBack, onStart }: Mo
           </div>
         </header>
         <section className="activity-options" aria-label={`選擇${gameName}活動`}>
-          <button
-            className="activity-card"
-            type="button"
-            onClick={() => onStart(
-              pendingMode.mode,
-              pendingMode.difficulty,
-              gameId === 'jungle' ? 'jungle-terrain' : 'reversi-moves-4',
-            )}
-          >
-            <BoardPicture size={gameId === 'jungle' ? 7 : 4} label={gameId === 'jungle' ? '7×9 地形教學棋盤圖' : '4×4 教學棋盤圖'} />
-            <strong>{gameId === 'jungle' ? '地形與跳河小教室' : '4×4 移動小教室'}</strong>
-            <small>{gameId === 'jungle' ? '認識河流、陷阱和獸穴' : '跟小兔子練習夾住白棋'}</small>
-          </button>
-          <button
-            className="activity-card"
-            type="button"
-            onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
-          >
-            <BoardPicture size={gameId === 'jungle' ? 7 : 8} label={gameId === 'jungle' ? '7×9 完整棋盤圖' : '8×8 自由棋盤圖'} />
-            <strong>{gameId === 'jungle' ? '7×9 完整對局' : '8×8 自由對局'}</strong>
-            <small>{gameId === 'jungle' ? '帶八種動物走進對面獸穴' : '在完整棋盤輪流下棋'}</small>
-          </button>
+          {gameId === 'jungle' ? jungleActivities.map((lesson) => (
+            <button
+              className="activity-card jungle-activity-card"
+              type="button"
+              key={lesson.id}
+              onClick={() => onStart(pendingMode.mode, pendingMode.difficulty, lesson.id)}
+            >
+              <span
+                aria-label={lesson.activity.cueLabel}
+                className={`activity-signature activity-signature--${lesson.id}`}
+                role="img"
+              >
+                {lesson.activity.pictogram}
+              </span>
+              <strong>{lesson.activity.title}</strong>
+              <small>{lesson.activity.detail}</small>
+            </button>
+          )) : (
+            <>
+              <button
+                className="activity-card"
+                type="button"
+                onClick={() => onStart(pendingMode.mode, pendingMode.difficulty, 'reversi-moves-4')}
+              >
+                <BoardPicture size={4} label="4×4 教學棋盤圖" />
+                <strong>4×4 移動小教室</strong>
+                <small>跟小兔子練習夾住白棋</small>
+              </button>
+              <button
+                className="activity-card"
+                type="button"
+                onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
+              >
+                <BoardPicture size={8} label="8×8 自由棋盤圖" />
+                <strong>8×8 自由對局</strong>
+                <small>在完整棋盤輪流下棋</small>
+              </button>
+            </>
+          )}
         </section>
       </main>
     );
