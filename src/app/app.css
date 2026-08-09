@@ -792,8 +792,11 @@ h2 {
     #e8c985;
 }
 
-.xiangqi-board .xiangqi-river-bank { border-color: #35513b; }
-.xiangqi-board .xiangqi-river-bank:nth-of-type(-n + 46) { border-bottom-width: 3px; }
+.xiangqi-board .xiangqi-river-boundary {
+  border-right-color: #35513b;
+  border-bottom: 3px solid #35513b;
+  border-left-color: #35513b;
+}
 
 .xiangqi-river-label {
   position: absolute;

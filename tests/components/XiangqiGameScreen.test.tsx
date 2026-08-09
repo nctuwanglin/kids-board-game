@@ -108,6 +108,8 @@ it('renders 32 large named pieces with side shapes, river, palaces, captures, an
   expect(container.querySelectorAll('.xiangqi-piece-first .side-cue')).toHaveLength(16);
   expect(container.querySelectorAll('.xiangqi-piece-second .side-cue')).toHaveLength(16);
   expect(container.querySelector('.xiangqi-river-label')).toHaveTextContent('楚河漢界');
+  expect(container.querySelectorAll('.xiangqi-river-boundary')).toHaveLength(9);
+  expect(container.querySelectorAll('.xiangqi-river-bank')).toHaveLength(0);
   expect(container.querySelectorAll('.xiangqi-palace-line').length).toBeGreaterThan(0);
 
   fireEvent.click(screen.getByLabelText(/第 7 列第 1 路，紅方兵棋/));

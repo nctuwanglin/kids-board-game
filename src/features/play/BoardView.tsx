@@ -12,7 +12,7 @@ export interface BoardCellViewModel {
   readonly checkedKing?: boolean;
   readonly squareShade?: 'light' | 'dark';
   readonly palaceLine?: 'forward' | 'back' | 'cross';
-  readonly riverBank?: boolean;
+  readonly riverBoundary?: boolean;
   readonly terrain?: 'land' | 'water' | 'trap' | 'den';
   readonly terrainOwner?: 'first' | 'second';
   readonly terrainCue?: string;
@@ -75,7 +75,7 @@ export function BoardView({
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.palaceLine ? ` xiangqi-palace-${cell.palaceLine}` : ''}${cell.riverBank ? ' xiangqi-river-bank' : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
+          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.palaceLine ? ` xiangqi-palace-${cell.palaceLine}` : ''}${cell.riverBoundary ? ' xiangqi-river-boundary' : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"

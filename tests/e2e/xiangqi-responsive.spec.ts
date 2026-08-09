@@ -175,6 +175,15 @@ for (const viewport of [
     const board = page.getByRole('grid', { name: '象棋楚河漢界棋盤' });
     await expect(board).toBeVisible();
     await expect(board.getByRole('gridcell')).toHaveCount(90);
+    const riverBoundary = board.locator('.xiangqi-river-boundary');
+    await expect(riverBoundary).toHaveCount(9);
+    const riverGeometry = await riverBoundary.evaluateAll((cells) => cells.map((cell) => {
+      const box = cell.getBoundingClientRect();
+      return { left: box.left, right: box.right, bottom: box.bottom, width: box.width };
+    }));
+    expect(new Set(riverGeometry.map(({ bottom }) => bottom)).size).toBe(1);
+    expect(riverGeometry.every(({ width }) => width === 48)).toBe(true);
+    expect(riverGeometry[0].left).toBeLessThan(riverGeometry[8].right);
     await expectXiangqiLayout(page, `direct ${viewport.width}×${viewport.height}`);
   });
 }

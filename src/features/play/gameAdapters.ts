@@ -355,7 +355,7 @@ function xiangqiCells(
       captureDestination: legalMoves.length > 0 && piece !== undefined,
       checkedKing: checked && piece?.type === 'general' && piece.player === state.turn,
       palaceLine: xiangqiPalaceLine(position.row, position.col),
-      riverBank: position.row === 4 || position.row === 5,
+      riverBoundary: position.row === 4,
     };
   });
 }

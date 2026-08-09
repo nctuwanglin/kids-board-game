@@ -159,6 +159,48 @@ it('rejects exposing the two generals and filters every non-evasion while in che
   }
 });
 
+it('allows a move that preserves a horse pin but rejects a move that releases the checking horse', () => {
+  const pinnedHorse = createXiangqiState([
+    { type: 'general', player: 'second', row: 0, col: 4 },
+    { type: 'horse', player: 'second', row: 5, col: 4 },
+    { type: 'general', player: 'first', row: 7, col: 3 },
+    { type: 'rook', player: 'first', row: 9, col: 4 },
+  ], 'first');
+
+  expect(xiangqiInCheck(pinnedHorse, 'first')).toBe(false);
+  expect(destinations(pinnedHorse, 9, 4)).toContain('8,4');
+  expect(destinations(pinnedHorse, 9, 4)).not.toContain('9,5');
+});
+
+it('still reports the same horse geometry as check when the horse is not pinned', () => {
+  const freeHorse = createXiangqiState([
+    { type: 'general', player: 'second', row: 0, col: 4 },
+    { type: 'horse', player: 'second', row: 5, col: 4 },
+    { type: 'general', player: 'first', row: 7, col: 3 },
+  ], 'first');
+
+  expect(xiangqiInCheck(freeHorse, 'first')).toBe(true);
+  expect(xiangqiRules.legalMoves(freeHorse).every((candidate) => (
+    !xiangqiInCheck(xiangqiRules.applyMove(freeHorse, candidate), 'first')
+  ))).toBe(true);
+});
+
+it.each([
+  ['rook', createXiangqiState([
+    { type: 'general', player: 'second', row: 0, col: 4 },
+    { type: 'rook', player: 'second', row: 4, col: 3 },
+    { type: 'general', player: 'first', row: 7, col: 3 },
+  ], 'first')],
+  ['cannon', createXiangqiState([
+    { type: 'general', player: 'second', row: 0, col: 4 },
+    { type: 'cannon', player: 'second', row: 4, col: 3 },
+    { type: 'rook', player: 'first', row: 6, col: 3 },
+    { type: 'general', player: 'first', row: 7, col: 3 },
+  ], 'first')],
+] as const)('keeps an unpinned %s check active through legal attack filtering', (_name, checked) => {
+  expect(xiangqiInCheck(checked, 'first')).toBe(true);
+});
+
 it.each([
   ['checkmate', createXiangqiState([...centeredGenerals,
     { type: 'rook', player: 'first', row: 1, col: 4 },

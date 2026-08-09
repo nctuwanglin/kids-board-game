@@ -101,3 +101,45 @@
 - Perpetual-check/repetition adjudication was not requested for Task 9 and is not added here.
 - Automated accessibility and viewport geometry are covered, but the design spec's later observational test with 3–5-year-old children remains a product validation activity outside this implementation task.
 - Reward, parent, and PWA scope was intentionally unchanged.
+
+## Fix Round 1: Pinned Attackers and River Boundary
+
+### Reviewer Findings Addressed
+
+1. `generalAttacked` previously treated every opponent pseudo destination as a legal attack. A horse pinned to its own general could therefore produce a false check.
+2. The river border used `:nth-of-type(-n + 46)`, which included one extra cell and made the direct-board river edge asymmetric.
+
+### RED / GREEN
+
+- Added the exact pinned geometry with black general `(0,4)`, black horse `(5,4)`, red general `(7,3)`, and red rook `(9,4)`.
+  - RED: `xiangqiInCheck` incorrectly returned `true`.
+  - GREEN: the pinned horse is no longer a checking attacker.
+- Added an unpinned version of the same horse attack plus normal rook and screened-cannon checks. All remain true checks after the fix.
+- Existing checkmate/no-legal-move result coverage remains green.
+- Added component metadata coverage requiring exactly nine `.xiangqi-river-boundary` direct cells and no legacy `.xiangqi-river-bank` cells.
+  - RED: 0 explicit boundary cells were present.
+  - GREEN: exactly the nine row-4 cells carry the boundary metadata.
+- Added Playwright geometry checks at 438×1000, 768×1024, and 1024×768: all nine river cells share one bottom coordinate and each measures 48px wide.
+
+### Attack-Layer Design
+
+- `rawGeneralAttacked` is geometry-only and never calls legal move generation.
+- `generalAttacked` first finds pseudo candidates that capture the target general, applies each candidate to a clone, then accepts it only when the attacker's own general still exists and is not attacked by the remaining defender pieces' raw geometry.
+- This is deliberately a two-layer non-recursive probe, so pinned attackers are excluded without introducing `legalMoves → generalAttacked → legalMoves` recursion.
+- Terminal and missing-general handling is unchanged.
+
+### Reviewer Move Example Clarification
+
+The reviewer also proposed that red rook `(9,4) → (9,5)` should be legal in the pinned-horse fixture. Applying that move removes the rook's file pin; the black horse then becomes a legal attacker of the red general. Allowing the move would therefore leave the moving side in check and contradict the requested candidate-after-state safety definition. The regression records the consistent outcomes instead:
+
+- `(9,4) → (8,4)` preserves the pin and is legal.
+- `(9,4) → (9,5)` releases the horse and is illegal.
+
+### Focused Verification
+
+- `npm test -- --run tests/unit/xiangqi.test.ts tests/components/XiangqiGameScreen.test.tsx` — PASS, 47/47.
+- `npm run test:e2e -- tests/e2e/xiangqi-responsive.spec.ts` — PASS, 7/7.
+- `npm test -- --run` — PASS, 14 files / 242 tests.
+- `npm run test:e2e` — PASS, 18/18.
+- `npm run build` — PASS.
+- `git diff --check` — PASS.

@@ -354,13 +354,42 @@ function movePieces(
   };
 }
 
-function generalAttacked(pieces: readonly XiangqiPiece[], player: Player): boolean {
+/** Geometry-only attack probe. It never asks whether the attacking move exposes its own general. */
+function rawGeneralAttacked(pieces: readonly XiangqiPiece[], player: Player): boolean {
   const general = pieces.find((piece) => piece.type === 'general' && piece.player === player);
   if (!general) return true;
   return pieces.some((piece) => piece.player !== player
     && pseudoMovesForPiece(pieces, piece).some(({ to }) => (
       to.row === general.row && to.col === general.col
     )));
+}
+
+/**
+ * Validates one pseudo capture of a general without recursing into legal-move generation.
+ * The candidate is a real attack only when applying it leaves the attacker's own general
+ * present and outside every remaining defender piece's raw pseudo geometry.
+ */
+function attackKeepsOwnGeneralSafe(
+  pieces: readonly XiangqiPiece[],
+  attacker: Player,
+  candidate: XiangqiMove,
+): boolean {
+  const moved = movePieces(pieces, candidate).pieces;
+  const attackerGeneral = moved.find((piece) => (
+    piece.type === 'general' && piece.player === attacker
+  ));
+  return attackerGeneral !== undefined && !rawGeneralAttacked(moved, attacker);
+}
+
+function generalAttacked(pieces: readonly XiangqiPiece[], player: Player): boolean {
+  const general = pieces.find((piece) => piece.type === 'general' && piece.player === player);
+  if (!general) return true;
+  const attacker = other(player);
+  return pieces
+    .filter((piece) => piece.player === attacker)
+    .flatMap((piece) => pseudoMovesForPiece(pieces, piece))
+    .filter(({ to }) => to.row === general.row && to.col === general.col)
+    .some((candidate) => attackKeepsOwnGeneralSafe(pieces, attacker, candidate));
 }
 
 function filteredLegalMoves(state: XiangqiState): readonly XiangqiMove[] {
