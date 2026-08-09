@@ -2,15 +2,23 @@ import { useState } from 'react';
 import type { GameId, GameMode } from '../core/game/types';
 import type { NpcDifficulty } from '../core/npc/search';
 import type { StorageAdapter } from '../core/storage/store';
+import { GAME_CATALOG } from './gameCatalog';
 import { ForestMap } from '../features/map/ForestMap';
 import { GameScreen } from '../features/play/GameScreen';
 import { ModePicker } from '../features/play/ModePicker';
+import type { ReversiLessonId } from '../features/lessons/catalog';
 import './app.css';
 
 type Screen =
   | { page: 'map' }
   | { page: 'mode'; gameId: GameId }
-  | { page: 'play'; gameId: GameId; mode: GameMode; difficulty: NpcDifficulty };
+  | {
+    page: 'play';
+    gameId: 'reversi';
+    mode: GameMode;
+    difficulty: NpcDifficulty;
+    lessonId?: ReversiLessonId;
+  };
 
 export function App({ storage }: { storage?: StorageAdapter } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
@@ -24,14 +32,35 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
       <GameScreen
         mode={screen.mode}
         npcDifficulty={screen.difficulty}
+        initialLesson={screen.lessonId}
         storage={storage}
         onExit={() => setScreen({ page: 'map' })}
       />
     );
   }
 
-  const startGame = (mode: GameMode, difficulty: NpcDifficulty) => {
-    setScreen({ page: 'play', gameId: screen.gameId, mode, difficulty });
+  if (screen.gameId !== 'reversi') {
+    const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
+    if (!kingdom) return null;
+    return (
+      <main className="kingdom-arrival">
+        <span className="arrival-icon" role="img" aria-label={`${kingdom.name}圖案`}>
+          {kingdom.icon}
+        </span>
+        <p>{kingdom.guide}正在整理棋盤</p>
+        <h1>抵達{kingdom.name}</h1>
+        <p>這座王國快準備好了，先回森林看看別的地方吧。</p>
+        <button type="button" onClick={() => setScreen({ page: 'map' })}>回森林地圖</button>
+      </main>
+    );
+  }
+
+  const startGame = (
+    mode: GameMode,
+    difficulty: NpcDifficulty,
+    lessonId?: ReversiLessonId,
+  ) => {
+    setScreen({ page: 'play', gameId: 'reversi', mode, difficulty, lessonId });
   };
   return (
     <ModePicker

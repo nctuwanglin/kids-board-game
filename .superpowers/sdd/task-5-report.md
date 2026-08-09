@@ -80,3 +80,80 @@ exit 0, no output
 - 本垂直切片只實作黑白棋；其餘四個王國仍沒有棋盤規則畫面，符合本任務明訂範圍。
 - 8×8 棋盤為避免手機橫向捲動會隨視窗縮小；在小於 384px 的極窄螢幕，單格無法同時維持 48px。4×4 幼兒教學棋盤與所有主要操作按鈕維持至少 48px。
 - 尚未進行真機觸控與 3–5 歲兒童可用性測試；本次證據為 jsdom 元件測試與 production build。
+
+---
+
+## Review 修正輪（2026-08-09）
+
+### 設計補充與檢視
+
+- 在既有竹墨、苔綠、草地、羊皮紙、珊瑚與天空色系內新增活動選擇，不引入新視覺語言。
+- 4×4 教學與 8×8 自由對局各以真正不同格數的迷你棋盤圖支援尚未識字的孩子；難度使用樹苗、松果、山峰，工具使用燈籠、回頭腳印、暫停樹樁，所有圖像都有可存取名稱且未從 accessibility tree 隱藏。
+- 非黑白棋王國使用自己的 catalog 圖示、名稱與誠實的「正在整理棋盤」抵達畫面，不再錯誤進入黑白棋。
+- 自我檢視後仍把珊瑚莓果保留為唯一棋盤內 signature；新增圖像只承擔選擇與操作辨識，不作裝飾。
+
+### Review RED 證據
+
+首次加入 12 個 review regression 後執行：
+
+```text
+npm test -- --run tests/components/GameScreen.test.tsx
+Test Files  1 failed (1)
+Tests       13 failed | 8 passed (21)
+```
+
+失敗逐項重現：production flow 缺少活動選擇、其他王國誤開 Reversi、缺少具名圖像、NPC turn reload 未鎖定／續走、pass 未連續排程、pause/restart 未取消 timer、handoff 未鎖盤、save context 互相覆寫、8×8 CSS contract 缺失、重複非法落子 animation marker 不變。
+
+### Review GREEN 證據
+
+```text
+# 導覽、production lesson route、placeholder、圖像 cues
+Test Files  1 passed (1)
+Tests       4 passed | 17 skipped (21)
+
+# NPC ownership/pass、timer cleanup、handoff、persistence、shake、CSS contract
+Test Files  1 passed (1)
+Tests       9 passed | 12 skipped (21)
+
+# 全部 Task 5 component regressions
+Test Files  1 passed (1)
+Tests       21 passed (21)
+```
+
+### Review 最終驗證（2026-08-09 14:10 Asia/Taipei）
+
+```text
+npm test -- --run tests/components/GameScreen.test.tsx
+Test Files  1 passed (1)
+Tests       21 passed (21)
+
+npm test -- --run
+Test Files  6 passed (6)
+Tests       67 passed (67)
+
+npm run build
+tsc -b && vite build
+✓ 28 modules transformed
+✓ built in 99ms
+
+git diff --check
+exit 0, no output
+```
+
+### Review 自我檢視
+
+1. **Production lesson route：** App → 黑白竹谷 → 單人/雙人 → 4×4 移動小教室或 8×8 自由對局；App-level test 驗證 16 格 lesson board 與白棋控制。
+2. **NPC ownership/reload/pass：** `npcOwnsTurn` 完全由 `mode`、persisted session `currentPlayer`、`result` 推導；reload 會自動鎖盤續走，second pass 會再走，first pass 停止。
+3. **Pending callbacks：** NPC effect 依賴 pause、session identity、難度、mode、lesson 與 storage；cleanup 取消舊 timer；fake-timer tests 驗證 pause、continue、restart 與 stale save。
+4. **Legal markers：** 自由雙人每手與 NPC 回應後維持莓果；lesson 仍由大型白棋 control 控制。
+5. **390px targets：** `board-size-8 board-target-48` 是穩定 contract；≤420px shell 採 edge-to-edge，390px border-box 扣除 3px×2 邊框後正好 384px grid，每格 48×48，且 shell 隱藏水平 overflow。
+6. **Persistence：** key 為 `reversi:${mode}:${lessonId ?? 'free'}`；測試同時保存／恢復 local free、local lesson、single free。
+7. **Non-reading cues：** 三難度與 Hint/Undo/Pause 都有不同、醒目、具名的 visible pictogram。
+8. **其他王國：** 顯示 catalog icon/name arrival placeholder 與大型回地圖操作，完全沒有 Reversi mode controls。
+9. **Handoff：** `換你囉` 顯示完整兩秒期間 board disabled，倒數結束才可下第二手。
+10. **Repeated illegal moves：** 遞增 marker 並交替 odd/even keyframe，連續非法點擊每次重新觸發 shake 且棋局 state 不變。
+
+### Review 後剩餘疑慮
+
+- 390px 的實際 browser 幾何量測依 review 指示留給 Task 14；本輪以明確 class contract 與 box-model CSS 固定 384px usable grid。
+- 真機觸控與幼兒可用性研究仍屬後續驗收，不影響本輪自動測試與 build 結果。

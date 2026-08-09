@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { createSession, playMove, undoTurn, type GameSession } from '../../core/game/session';
 import type { GameMode } from '../../core/game/types';
 import { findNpcMove, type NpcDifficulty } from '../../core/npc/search';
-import { loadAppData, saveAppData, type StorageAdapter } from '../../core/storage/store';
-import { LESSONS, type ReversiLessonId } from '../lessons/catalog';
+import { loadAppData, saveAppData, type SaveResult, type StorageAdapter } from '../../core/storage/store';
+import { LESSONS, type ReversiLesson, type ReversiLessonId } from '../lessons/catalog';
 import { evaluateReversi } from '../../games/reversi/evaluate';
 import { reversiRules, type ReversiMove, type ReversiState } from '../../games/reversi/rules';
 import { BoardView, type BoardCellViewModel } from './BoardView';
@@ -50,13 +50,17 @@ function makeSession(mode: GameMode, lessonId?: ReversiLessonId): GameSession<Re
   };
 }
 
+function savedGameKey(mode: GameMode, lessonId?: ReversiLessonId): string {
+  return `reversi:${mode}:${lessonId ?? 'free'}`;
+}
+
 function restoreSession(
   mode: GameMode,
   lessonId: ReversiLessonId | undefined,
   storage: StorageAdapter,
 ): GameSession<ReversiState, ReversiMove> {
   const fallback = makeSession(mode, lessonId);
-  const saved = loadAppData(storage).data.savedGames.reversi;
+  const saved = loadAppData(storage).data.savedGames[savedGameKey(mode, lessonId)];
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return fallback;
   const entry = saved as Record<string, unknown>;
   if (entry.mode !== mode || entry.lessonId !== (lessonId ?? null) || !Array.isArray(entry.history)) {
@@ -75,6 +79,32 @@ function restoreSession(
   } catch {
     return fallback;
   }
+}
+
+function persistSession(
+  storage: StorageAdapter,
+  session: GameSession<ReversiState, ReversiMove>,
+  mode: GameMode,
+  lesson: ReversiLesson | undefined,
+  lessonId: ReversiLessonId | undefined,
+): SaveResult {
+  const data = loadAppData(storage).data;
+  if (lesson && lesson.successPredicate(session.state)) {
+    const progress = data.progress.reversi ?? { completedLessons: [], hintCount: 0 };
+    data.progress.reversi = {
+      ...progress,
+      completedLessons: progress.completedLessons.includes(lesson.id)
+        ? progress.completedLessons
+        : [...progress.completedLessons, lesson.id],
+    };
+  }
+  data.savedGames[savedGameKey(mode, lessonId)] = {
+    mode,
+    lessonId: lessonId ?? null,
+    state: reversiRules.serialize(session.state),
+    history: session.history.map((state) => reversiRules.serialize(state)),
+  };
+  return saveAppData(storage, data);
 }
 
 function boardCells(
@@ -102,16 +132,23 @@ export function GameScreen({
     : undefined;
   const [session, setSession] = useState(() => restoreSession(mode, initialLesson, storage));
   const [showLegalMoves, setShowLegalMoves] = useState(!lesson);
-  const [shake, setShake] = useState(false);
+  const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showHandoff, setShowHandoff] = useState(false);
-  const [npcThinking, setNpcThinking] = useState(false);
   const [rotateTwoPlayerBoard] = useState(
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
   const [message, setMessage] = useState(
     lesson ? VOICE_COPY[lesson.voiceKey] : '把棋放到珊瑚色的小果子上。',
   );
+  const npcOwnsTurn = mode === 'single'
+    && session.result.status === 'playing'
+    && reversiRules.currentPlayer(session.state) === 'second';
+
+  const save = (nextSession: GameSession<ReversiState, ReversiMove>) => {
+    const result = persistSession(storage, nextSession, mode, lesson, initialLesson);
+    if (!result.ok) setMessage(result.message);
+  };
 
   useEffect(() => {
     if (!showHandoff) return undefined;
@@ -120,7 +157,7 @@ export function GameScreen({
   }, [showHandoff]);
 
   useEffect(() => {
-    if (!npcThinking) return undefined;
+    if (!npcOwnsTurn || paused) return undefined;
     const timeout = window.setTimeout(() => {
       try {
         const npcMove = findNpcMove(reversiRules, session.state, {
@@ -136,46 +173,22 @@ export function GameScreen({
         }
       } catch {
         setMessage('森林夥伴想了一下，請你再試一個珊瑚色果子。');
-      } finally {
-        setNpcThinking(false);
       }
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [npcThinking]);
-
-  const save = (nextSession: GameSession<ReversiState, ReversiMove>) => {
-    const data = loadAppData(storage).data;
-    if (lesson && lesson.successPredicate(nextSession.state)) {
-      const progress = data.progress.reversi ?? { completedLessons: [], hintCount: 0 };
-      data.progress.reversi = {
-        ...progress,
-        completedLessons: progress.completedLessons.includes(lesson.id)
-          ? progress.completedLessons
-          : [...progress.completedLessons, lesson.id],
-      };
-    }
-    data.savedGames.reversi = {
-      mode,
-      lessonId: initialLesson ?? null,
-      state: reversiRules.serialize(nextSession.state),
-      history: nextSession.history.map((state) => reversiRules.serialize(state)),
-    };
-    const result = saveAppData(storage, data);
-    if (!result.ok) setMessage(result.message);
-  };
+  }, [initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn, paused, session, storage]);
 
   const handleCellPress = (move: ReversiMove) => {
     const result = playMove(session, move);
     if (!result.accepted) {
-      setShake(true);
+      setShakeMarker((marker) => marker + 1);
       setMessage('這裡還不能放，看看珊瑚色的小果子。');
       return;
     }
-    setShake(false);
+    setShakeMarker(0);
     setSession(result.session);
     if (mode === 'local-two-player') setShowHandoff(true);
-    if (mode === 'single' && result.session.result.status === 'playing') setNpcThinking(true);
-    setShowLegalMoves(false);
+    setShowLegalMoves(!lesson);
     setMessage(lesson?.successPredicate(result.session.state)
       ? '你把白棋夾住了！'
       : '換另一位小棋手囉。');
@@ -185,14 +198,14 @@ export function GameScreen({
   const handleUndo = () => {
     const nextSession = undoTurn(session);
     setSession(nextSession);
-    setShake(false);
+    setShakeMarker(0);
     setShowLegalMoves(true);
     setMessage('試著把這顆棋放到亮亮的格子');
     save(nextSession);
   };
 
   const handleHint = () => {
-    setShake(false);
+    setShakeMarker(0);
     setShowLegalMoves(true);
     setMessage('試著把這顆棋放到亮亮的格子');
     const data = loadAppData(storage).data;
@@ -206,7 +219,7 @@ export function GameScreen({
     const nextSession = makeSession(mode, initialLesson);
     setSession(nextSession);
     setPaused(false);
-    setShake(false);
+    setShakeMarker(0);
     setShowLegalMoves(!lesson);
     setMessage(lesson ? VOICE_COPY[lesson.voiceKey] : '把棋放到珊瑚色的小果子上。');
     save(nextSession);
@@ -221,7 +234,7 @@ export function GameScreen({
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
           <p className="current-player" aria-live="polite">
-            {npcThinking
+            {npcOwnsTurn
               ? '森林夥伴正在想'
               : reversiRules.currentPlayer(session.state) === 'first' ? '黑棋輪到你' : '白棋輪到你'}
           </p>
@@ -236,7 +249,7 @@ export function GameScreen({
               aria-pressed={showLegalMoves}
               onClick={() => {
                 setShowLegalMoves(true);
-                setShake(false);
+                setShakeMarker(0);
                 setMessage('試著把這顆棋放到亮亮的格子');
               }}
             >
@@ -248,20 +261,26 @@ export function GameScreen({
         <section className="board-panel" aria-label="棋盤區">
           <BoardView
             cells={boardCells(session, showLegalMoves)}
-            disabled={paused || npcThinking}
+            disabled={paused || npcOwnsTurn || showHandoff}
             rotated={mode === 'local-two-player'
               && rotateTwoPlayerBoard
               && reversiRules.currentPlayer(session.state) === 'second'}
             size={session.state.board.length}
-            shake={shake}
+            shakeMarker={shakeMarker}
             onCellPress={handleCellPress}
           />
         </section>
       </div>
       <footer className="game-tools">
-        <button type="button" disabled={npcThinking} onClick={handleHint}>小兔子提示</button>
-        <button type="button" disabled={npcThinking} onClick={handleUndo}>悔棋</button>
-        <button type="button" onClick={() => setPaused(true)}>暫停</button>
+        <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn} onClick={handleHint}>
+          <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>
+        </button>
+        <button aria-label="悔棋" type="button" disabled={npcOwnsTurn} onClick={handleUndo}>
+          <span role="img" aria-label="悔棋腳印">↶</span><span>悔棋</span>
+        </button>
+        <button aria-label="暫停" type="button" onClick={() => setPaused(true)}>
+          <span role="img" aria-label="暫停樹樁">Ⅱ</span><span>暫停</span>
+        </button>
       </footer>
       {paused && (
         <section aria-labelledby="pause-title" className="pause-layer" role="dialog" aria-modal="true">

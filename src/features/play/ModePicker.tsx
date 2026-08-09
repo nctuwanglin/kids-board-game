@@ -1,21 +1,90 @@
 import { useState } from 'react';
 import type { GameMode } from '../../core/game/types';
 import type { NpcDifficulty } from '../../core/npc/search';
+import type { ReversiLessonId } from '../lessons/catalog';
 
 interface ModePickerProps {
   gameName: string;
   onBack: () => void;
-  onStart: (mode: GameMode, difficulty: NpcDifficulty) => void;
+  onStart: (
+    mode: GameMode,
+    difficulty: NpcDifficulty,
+    lessonId?: ReversiLessonId,
+  ) => void;
 }
 
-const NPC_LEVELS: readonly { difficulty: NpcDifficulty; label: string; detail: string }[] = [
-  { difficulty: 'practice', label: '一起練習', detail: '小兔子會慢慢陪你想' },
-  { difficulty: 'thinking', label: '動動腦', detail: '森林夥伴會認真想一步' },
-  { difficulty: 'expert', label: '小小高手', detail: '來一場更有挑戰的棋局' },
+const NPC_LEVELS: readonly {
+  difficulty: NpcDifficulty;
+  label: string;
+  detail: string;
+  cue: string;
+  cueLabel: string;
+}[] = [
+  { difficulty: 'practice', label: '一起練習', detail: '小兔子會慢慢陪你想', cue: '🌱', cueLabel: '練習樹苗' },
+  { difficulty: 'thinking', label: '動動腦', detail: '森林夥伴會認真想一步', cue: '🌰', cueLabel: '思考松果' },
+  { difficulty: 'expert', label: '小小高手', detail: '來一場更有挑戰的棋局', cue: '⛰', cueLabel: '高手山峰' },
 ];
+
+type PendingMode = { mode: GameMode; difficulty: NpcDifficulty };
+
+function BoardPicture({ size, label }: { size: 4 | 8; label: string }) {
+  return (
+    <span
+      aria-label={label}
+      className={`activity-board-picture activity-board-picture--${size}`}
+      role="img"
+    >
+      {Array.from({ length: size === 4 ? 16 : 64 }, (_, index) => (
+        <span key={index} />
+      ))}
+    </span>
+  );
+}
 
 export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
   const [showLevels, setShowLevels] = useState(false);
+  const [pendingMode, setPendingMode] = useState<PendingMode | null>(null);
+
+  if (pendingMode) {
+    return (
+      <main className="mode-picker activity-picker">
+        <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
+          ← 重選玩法
+        </button>
+        <header className="mode-heading">
+          <span aria-hidden="true" className="mode-rabbit">🐰</span>
+          <div>
+            <p>小兔子準備好了</p>
+            <h1>今天想去哪一條棋路？</h1>
+          </div>
+        </header>
+        <section className="activity-options" aria-label="選擇黑白棋活動">
+          <button
+            className="activity-card"
+            type="button"
+            onClick={() => onStart(
+              pendingMode.mode,
+              pendingMode.difficulty,
+              'reversi-moves-4',
+            )}
+          >
+            <BoardPicture size={4} label="4×4 教學棋盤圖" />
+            <strong>4×4 移動小教室</strong>
+            <small>跟小兔子練習夾住白棋</small>
+          </button>
+          <button
+            className="activity-card"
+            type="button"
+            onClick={() => onStart(pendingMode.mode, pendingMode.difficulty)}
+          >
+            <BoardPicture size={8} label="8×8 自由棋盤圖" />
+            <strong>8×8 自由對局</strong>
+            <small>在完整棋盤輪流下棋</small>
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="mode-picker">
@@ -44,7 +113,7 @@ export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
           className="mode-card"
           type="button"
           aria-label="兩個人輪流玩"
-          onClick={() => onStart('local-two-player', 'practice')}
+          onClick={() => setPendingMode({ mode: 'local-two-player', difficulty: 'practice' })}
         >
           <span aria-hidden="true">🐰🐰</span>
           <strong>兩個人輪流玩</strong>
@@ -60,8 +129,9 @@ export function ModePicker({ gameName, onBack, onStart }: ModePickerProps) {
               className="level-button"
               key={level.difficulty}
               type="button"
-              onClick={() => onStart('single', level.difficulty)}
+              onClick={() => setPendingMode({ mode: 'single', difficulty: level.difficulty })}
             >
+              <span className="level-cue" role="img" aria-label={level.cueLabel}>{level.cue}</span>
               <strong>{level.label}</strong>
               <small>{level.detail}</small>
             </button>

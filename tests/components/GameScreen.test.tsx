@@ -1,9 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/app/App';
 import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { createDefaultAppData } from '../../src/core/storage/schema';
 import { GameScreen } from '../../src/features/play/GameScreen';
+import {
+  reversiRules,
+  reversiStateFromRows,
+  type ReversiState,
+} from '../../src/games/reversi/rules';
 
 const STORAGE_KEY = 'qiqi-forest:v1';
 
@@ -23,6 +28,34 @@ class MemoryStorage implements StorageAdapter {
   }
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function seedSavedGame(
+  storage: MemoryStorage,
+  key: string,
+  state: ReversiState,
+  mode: 'single' | 'local-two-player',
+  lessonId: 'reversi-moves-4' | null = null,
+) {
+  const data = createDefaultAppData();
+  data.savedGames[key] = {
+    mode,
+    lessonId,
+    state: reversiRules.serialize(state),
+    history: [],
+  };
+  saveAppData(storage, data);
+}
+
+function discCounts() {
+  return {
+    black: screen.queryAllByLabelText(/黑棋$/).length,
+    white: screen.queryAllByLabelText(/白棋$/).length,
+  };
+}
+
 it('opens mode selection for the Reversi kingdom', async () => {
   const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
@@ -33,7 +66,7 @@ it('opens mode selection for the Reversi kingdom', async () => {
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
 });
 
-it('offers three named NPC levels and starts a single-player board', async () => {
+it('offers three named NPC levels and starts 8×8 free play', async () => {
   const user = userEvent.setup();
   render(<App storage={new MemoryStorage()} />);
 
@@ -45,7 +78,50 @@ it('offers three named NPC levels and starts a single-player board', async () =>
   expect(screen.getByRole('button', { name: /小小高手/ })).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: /一起練習/ }));
+  await user.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
   expect(screen.getByRole('heading', { name: '黑白竹谷棋局' })).toBeVisible();
+  expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(64);
+});
+
+it('starts the 4×4 movement lesson through the production App flow', async () => {
+  const user = userEvent.setup();
+  render(<App storage={new MemoryStorage()} />);
+
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  await user.click(screen.getByRole('button', { name: /4×4 移動小教室/ }));
+
+  expect(screen.getByRole('button', { name: /白棋/ })).toBeVisible();
+  expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
+});
+
+it('shows an honest arrival screen instead of Reversi controls for another kingdom', async () => {
+  const user = userEvent.setup();
+  render(<App storage={new MemoryStorage()} />);
+
+  await user.click(screen.getByRole('button', { name: /將軍竹林/ }));
+
+  expect(screen.getByRole('heading', { name: '抵達將軍竹林' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '將軍竹林圖案' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '回森林地圖' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '單人對森林夥伴' })).not.toBeInTheDocument();
+});
+
+it('shows visible labeled picture cues for difficulty and game tools', async () => {
+  const user = userEvent.setup();
+  const app = render(<App storage={new MemoryStorage()} />);
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
+
+  expect(screen.getByRole('img', { name: '練習樹苗' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '思考松果' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '高手山峰' })).toBeVisible();
+
+  app.unmount();
+  render(<GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
+  expect(screen.getByRole('img', { name: '提示燈籠' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '悔棋腳印' })).toBeVisible();
+  expect(screen.getByRole('img', { name: '暫停樹樁' })).toBeVisible();
 });
 
 it('starts a movement lesson, highlights legal cells, saves and undoes', async () => {
@@ -163,6 +239,7 @@ it('locks input for the NPC reply and single-player undo removes both moves', as
     expect(screen.getByText('黑棋輪到你')).toBeVisible();
     expect(screen.queryByText('森林夥伴正在想')).not.toBeInTheDocument();
   });
+  expect(screen.getAllByLabelText('可以走到這裡').length).toBeGreaterThan(0);
 
   await user.click(screen.getByRole('button', { name: '悔棋' }));
   expect(screen.getAllByLabelText(/黑棋$/)).toHaveLength(2);
@@ -186,4 +263,182 @@ it('restores the last completed local move after reload', async () => {
   expect(screen.getAllByLabelText(/黑棋$/)).toHaveLength(blackCount);
   expect(screen.getAllByLabelText(/白棋$/)).toHaveLength(whiteCount);
   expect(screen.getByText('白棋輪到你')).toBeVisible();
+});
+
+it('restores an NPC-owned turn locked and resumes the reply after reload', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  const firstRender = render(
+    <GameScreen mode="single" npcDifficulty="practice" storage={storage} />,
+  );
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+  firstRender.unmount();
+
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+  expect(screen.getAllByRole('gridcell')[0]).toBeDisabled();
+
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(screen.getByText('黑棋輪到你')).toBeVisible();
+  expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
+});
+
+it('lets the NPC move again when a pass keeps the turn on second', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  seedSavedGame(storage, 'reversi:single:free', reversiStateFromRows([
+    'WWWW',
+    'WWWW',
+    'WWBB',
+    'WB..',
+  ], 'second'), 'single');
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(discCounts().black + discCounts().white).toBe(15);
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(discCounts().black + discCounts().white).toBe(16);
+  expect(screen.queryByText('森林夥伴正在想')).not.toBeInTheDocument();
+});
+
+it('does not schedule the NPC when a pass keeps the turn on first', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  seedSavedGame(storage, 'reversi:single:free', reversiStateFromRows([
+    'BBBB',
+    'BBBB',
+    'BBWW',
+    'BW..',
+  ], 'first'), 'single');
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(screen.getByText('黑棋輪到你')).toBeVisible();
+  expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
+  const afterChild = discCounts();
+
+  await act(async () => vi.advanceTimersByTime(1_000));
+  expect(discCounts()).toEqual(afterChild);
+});
+
+it('cancels an NPC callback while paused and resumes from ownership on continue', async () => {
+  vi.useFakeTimers();
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={new MemoryStorage()} />);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  const afterChild = discCounts();
+
+  fireEvent.click(screen.getByRole('button', { name: '暫停' }));
+  await act(async () => vi.advanceTimersByTime(1_000));
+  expect(discCounts()).toEqual(afterChild);
+
+  fireEvent.click(screen.getByRole('button', { name: '繼續玩' }));
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(screen.getByText('黑棋輪到你')).toBeVisible();
+  expect(discCounts().black + discCounts().white).toBe(6);
+});
+
+it('restart cancels the pending NPC callback and keeps the saved initial board', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  fireEvent.click(screen.getByRole('button', { name: '暫停' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新開始' }));
+
+  expect(discCounts()).toEqual({ black: 2, white: 2 });
+  await act(async () => vi.advanceTimersByTime(1_000));
+  expect(discCounts()).toEqual({ black: 2, white: 2 });
+
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(saved.savedGames['reversi:single:free'].state.board.join('')).toHaveLength(64);
+  expect(saved.savedGames['reversi:single:free'].history).toHaveLength(0);
+});
+
+it('keeps local legal markers visible after handoff and locks the board for two seconds', async () => {
+  vi.useFakeTimers();
+  render(
+    <GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
+  );
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  const afterFirst = discCounts();
+
+  expect(screen.getByText('換你囉')).toBeVisible();
+  expect(screen.getAllByRole('gridcell')[0]).toBeDisabled();
+  fireEvent.click(screen.getAllByRole('gridcell')[0]);
+  expect(discCounts()).toEqual(afterFirst);
+
+  await act(async () => vi.advanceTimersByTime(1_999));
+  expect(screen.getAllByRole('gridcell')[0]).toBeDisabled();
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
+  expect(screen.getAllByLabelText('可以走到這裡').length).toBeGreaterThan(0);
+});
+
+it('stores and restores free, lesson and mode contexts independently', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  const localFree = render(
+    <GameScreen mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  const freeCounts = discCounts();
+  localFree.unmount();
+
+  const lesson = render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={storage}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /白棋/ }));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  lesson.unmount();
+
+  const single = render(<GameScreen mode="single" npcDifficulty="practice" storage={storage} />);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  single.unmount();
+
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(Object.keys(saved.savedGames)).toEqual(expect.arrayContaining([
+    'reversi:local-two-player:free',
+    'reversi:local-two-player:reversi-moves-4',
+    'reversi:single:free',
+  ]));
+
+  render(<GameScreen mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+  expect(discCounts()).toEqual(freeCounts);
+});
+
+it('exposes the 390px 48px-cell CSS contract for an 8×8 board', () => {
+  render(
+    <GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
+  );
+
+  expect(screen.getByRole('grid', { name: '黑白棋棋盤' })).toHaveClass(
+    'board-size-8',
+    'board-target-48',
+  );
+});
+
+it('changes the shake animation marker on every illegal attempt without changing state', () => {
+  render(
+    <GameScreen mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
+  );
+  const board = screen.getByRole('grid', { name: '黑白棋棋盤' });
+  const illegalCell = screen.getByLabelText('第 1 列第 1 格，空格');
+  const initial = discCounts();
+
+  fireEvent.click(illegalCell);
+  const firstMarker = board.getAttribute('data-shake-marker');
+  fireEvent.click(illegalCell);
+  const secondMarker = board.getAttribute('data-shake-marker');
+
+  expect(firstMarker).not.toBe(secondMarker);
+  expect(discCounts()).toEqual(initial);
 });

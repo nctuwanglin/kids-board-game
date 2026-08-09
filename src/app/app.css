@@ -280,6 +280,124 @@ h2 {
   text-align: left;
 }
 
+.level-cue {
+  display: grid;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 2px solid rgb(53 86 60 / 20%);
+  border-radius: 14px;
+  font-size: 1.55rem;
+  background: var(--meadow);
+}
+
+.activity-options {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 760px);
+  margin: 0 auto;
+}
+
+.activity-card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 132px;
+  padding: 18px;
+  border: 3px solid transparent;
+  border-radius: 24px;
+  color: var(--bamboo-ink);
+  text-align: left;
+  background: var(--parchment);
+  box-shadow: 0 7px 0 rgb(53 86 60 / 18%);
+  cursor: pointer;
+}
+
+.activity-card:hover,
+.activity-card:focus-visible {
+  border-color: var(--coral);
+}
+
+.activity-card strong {
+  font-size: 1.18rem;
+}
+
+.activity-card small {
+  font-size: 0.94rem;
+}
+
+.activity-board-picture {
+  display: grid;
+  grid-row: 1 / 3;
+  width: 82px;
+  height: 82px;
+  overflow: hidden;
+  border: 4px solid var(--bamboo-ink);
+  border-radius: 8px;
+  background: var(--bamboo-ink);
+}
+
+.activity-board-picture--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.activity-board-picture--8 {
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.activity-board-picture span {
+  border: 1px solid rgb(53 86 60 / 44%);
+  background: var(--moss);
+}
+
+.activity-board-picture span:nth-child(even) {
+  background: #8db975;
+}
+
+.kingdom-arrival {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--bamboo-ink);
+  text-align: center;
+  background: linear-gradient(180deg, var(--sky), var(--meadow));
+}
+
+.kingdom-arrival h1,
+.kingdom-arrival p {
+  max-width: 520px;
+  margin: 0;
+}
+
+.arrival-icon {
+  display: grid;
+  width: 116px;
+  height: 116px;
+  place-items: center;
+  border: 4px solid var(--bamboo-ink);
+  border-radius: 36px;
+  font-size: 4.4rem;
+  background: var(--parchment);
+  box-shadow: 0 8px 0 rgb(53 86 60 / 18%);
+}
+
+.kingdom-arrival button {
+  min-height: var(--touch-min);
+  margin-top: 12px;
+  padding: 10px 22px;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 18px;
+  color: var(--bamboo-ink);
+  font-weight: 850;
+  background: var(--parchment);
+  cursor: pointer;
+}
+
 .mode-card > span {
   grid-row: 1 / 3;
   font-size: 2.45rem;
@@ -438,6 +556,10 @@ h2 {
   transition: transform 360ms ease;
 }
 
+.board-target-48 {
+  --target-cell-size: 48px;
+}
+
 .board-cell {
   position: relative;
   display: grid;
@@ -525,6 +647,11 @@ h2 {
 }
 
 .game-tools button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   min-height: var(--touch-min);
   padding: 8px;
   border: 2px solid var(--bamboo-ink);
@@ -533,6 +660,15 @@ h2 {
   font-weight: 850;
   background: var(--parchment);
   cursor: pointer;
+}
+
+.game-tools [role="img"] {
+  display: grid;
+  min-width: 28px;
+  min-height: 28px;
+  place-items: center;
+  font-size: 1.3rem;
+  font-weight: 950;
 }
 
 .game-tools button:first-child {
@@ -597,8 +733,12 @@ h2 {
   animation: handoff-pop 260ms ease-out both;
 }
 
-.shake {
+.shake-odd {
   animation: board-shake 280ms ease-in-out;
+}
+
+.shake-even {
+  animation: board-shake-reverse 280ms ease-in-out;
 }
 
 @keyframes berry-grow {
@@ -617,6 +757,48 @@ h2 {
   75% { translate: 7px; }
 }
 
+@keyframes board-shake-reverse {
+  0%, 100% { translate: 0; }
+  25% { translate: 7px; }
+  75% { translate: -7px; }
+}
+
+@media (max-width: 420px) {
+  .game-screen {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .game-header,
+  .coach-panel,
+  .game-tools {
+    width: calc(100% - 16px);
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .game-layout {
+    width: 100%;
+  }
+
+  .board-panel {
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .reversi-board.board-target-48 {
+    width: 100%;
+    max-width: 390px;
+    border-width: 3px;
+    border-radius: 0;
+  }
+}
+
 @media (min-width: 640px) {
   .forest-map {
     padding: 36px 28px 92px;
@@ -632,6 +814,10 @@ h2 {
   }
 
   .mode-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .activity-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
