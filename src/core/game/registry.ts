@@ -10,6 +10,6 @@ export function registerGame<S, M>(id: GameId, rules: GameRules<S, M>): void {
   gameRulesById.set(id, rules as unknown as GameRules<unknown, unknown>);
 }
 
-export function getGameRules<S, M>(id: GameId): GameRules<S, M> | undefined {
-  return gameRulesById.get(id) as GameRules<S, M> | undefined;
+export function getGameRules(id: GameId): GameRules<unknown, unknown> | undefined {
+  return gameRulesById.get(id);
 }

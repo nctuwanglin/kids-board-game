@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { getGameRules, registerGame } from '../../src/core/game/registry';
 import { createSession, playMove, selectPosition, undoTurn } from '../../src/core/game/session';
 import type { GameRules, Player, Position } from '../../src/core/game/types';
 
 type LineMove = { from: number; to: number };
 type LineState = { moves: readonly LineMove[]; turn: Player };
+type WrongMove = { square: string };
+type WrongState = { board: string };
 
 function makeLineGameRules(): GameRules<LineState, LineMove> {
   return {
@@ -87,6 +89,9 @@ describe('game registry', () => {
     registerGame('chess', rules);
 
     expect(getGameRules('chess')).toBe(rules);
+    expectTypeOf(getGameRules('chess')).toEqualTypeOf<GameRules<unknown, unknown> | undefined>();
+    // @ts-expect-error Dynamic registry lookup cannot select arbitrary state and move types.
+    getGameRules<WrongState, WrongMove>('chess');
     expect(() => registerGame('chess', rules)).toThrow('Game already registered: chess');
   });
 });
