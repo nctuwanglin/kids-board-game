@@ -14,7 +14,12 @@ import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
 import { gameAdapterFor, type GameAdapter, type PlayLesson } from './gameAdapters';
-import type { ChessPromotion } from '../../games/chess/rules';
+import {
+  positionToSquare,
+  squareToPosition,
+  type ChessPromotion,
+} from '../../games/chess/rules';
+import type { Square } from 'chess.js';
 
 export interface GameScreenProps {
   gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess';
@@ -52,7 +57,14 @@ interface CompletedMove {
 }
 
 interface PendingPromotion {
+  readonly from: Square;
+  readonly to: Square;
   readonly moves: readonly unknown[];
+}
+
+interface RestoredGame {
+  readonly session: GameSession<unknown, unknown>;
+  readonly pendingPromotion: PendingPromotion | null;
 }
 
 const PROMOTION_CHOICES: readonly {
@@ -108,18 +120,43 @@ function legalMessageFor(adapter: GameAdapter, player: ReturnType<GameAdapter['r
   return adapter.legalMessageForPlayer?.(player) ?? adapter.legalMessage;
 }
 
-function restoreSession(
+function isSquare(value: unknown): value is Square {
+  return typeof value === 'string' && /^[a-h][1-8]$/.test(value);
+}
+
+function restorePendingPromotion(
+  adapter: GameAdapter,
+  state: unknown,
+  value: unknown,
+): PendingPromotion | null {
+  if (adapter.id !== 'chess' || typeof value !== 'object' || value === null || Array.isArray(value)
+    || !adapter.moveCandidatesAt || !adapter.promotionForMove) return null;
+  const pending = value as Record<string, unknown>;
+  if (!isSquare(pending.from) || !isSquare(pending.to)) return null;
+
+  const from = squareToPosition(pending.from);
+  const to = squareToPosition(pending.to);
+  if (adapter.rules.playerAt(state, from) !== adapter.rules.currentPlayer(state)) return null;
+  const moves = adapter.moveCandidatesAt(state, from, to);
+  const promotions = moves.map((move) => adapter.promotionForMove?.(move));
+  if (moves.length !== PROMOTION_CHOICES.length
+    || PROMOTION_CHOICES.some(({ promotion }) => !promotions.includes(promotion))) return null;
+  return { from: pending.from, to: pending.to, moves };
+}
+
+function restoreGame(
   adapter: GameAdapter,
   mode: GameMode,
   lessonId: GameLessonId | undefined,
   storage: StorageAdapter,
-): GameSession<unknown, unknown> {
+): RestoredGame {
   const fallback = makeSession(adapter, mode, lessonId);
   const saved = loadAppData(storage).data.savedGames[savedGameKey(adapter, mode, lessonId)];
-  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return fallback;
+  const fallbackGame = { session: fallback, pendingPromotion: null };
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return fallbackGame;
   const entry = saved as Record<string, unknown>;
   if (entry.mode !== mode || entry.lessonId !== (lessonId ?? null) || !Array.isArray(entry.history)) {
-    return fallback;
+    return fallbackGame;
   }
 
   try {
@@ -128,11 +165,19 @@ function restoreSession(
     const history = entry.history.map((value) => adapter.rules.deserialize(value));
     if (!adapter.stateFitsLesson(state, lesson)
       || history.some((historyState) => !adapter.stateFitsLesson(historyState, lesson))) {
-      return fallback;
+      return fallbackGame;
     }
-    return { ...fallback, state, history, result: adapter.rules.result(state) };
+    const pendingPromotion = restorePendingPromotion(adapter, state, entry.pendingPromotion);
+    const session = {
+      ...fallback,
+      state,
+      history,
+      result: adapter.rules.result(state),
+      selected: pendingPromotion ? squareToPosition(pendingPromotion.from) : null,
+    };
+    return { session, pendingPromotion };
   } catch {
-    return fallback;
+    return fallbackGame;
   }
 }
 
@@ -144,6 +189,7 @@ function persistSession(
   lesson: PlayLesson | undefined,
   lessonId: GameLessonId | undefined,
   completedMove?: CompletedMove,
+  pendingPromotion?: PendingPromotion | null,
 ): SaveResult {
   const data = loadAppData(storage).data;
   if (lesson && lessonSucceeded(lesson, session.state, completedMove)) {
@@ -160,6 +206,9 @@ function persistSession(
     lessonId: lessonId ?? null,
     state: adapter.rules.serialize(session.state),
     history: session.history.map((state) => adapter.rules.serialize(state)),
+    ...(adapter.id === 'chess' && pendingPromotion
+      ? { pendingPromotion: { from: pendingPromotion.from, to: pendingPromotion.to } }
+      : {}),
   };
   return saveAppData(storage, data);
 }
@@ -174,7 +223,8 @@ export function GameScreen({
 }: GameScreenProps) {
   const adapter = gameAdapterFor(gameId);
   const lesson = lessonFor(adapter, initialLesson);
-  const [session, setSession] = useState(() => restoreSession(adapter, mode, initialLesson, storage));
+  const [restoredGame] = useState(() => restoreGame(adapter, mode, initialLesson, storage));
+  const [session, setSession] = useState(restoredGame.session);
   const [showLegalMoves, setShowLegalMoves] = useState(!lesson);
   const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -188,12 +238,16 @@ export function GameScreen({
   const [compactChess, setCompactChess] = useState(
     () => gameId === 'chess' && typeof window !== 'undefined' && window.innerWidth < 390,
   );
-  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(
+    restoredGame.pendingPromotion,
+  );
   const [rotateTwoPlayerBoard] = useState(
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
   const [message, setMessage] = useState(
-    lesson
+    restoredGame.pendingPromotion
+      ? '小兵抵達城堡頂端！請選一位新夥伴。'
+      : lesson
       ? adapter.lessonVoice[lesson.voiceKey]
       : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state)),
   );
@@ -224,11 +278,22 @@ export function GameScreen({
     return () => window.removeEventListener('resize', updateWidth);
   }, [gameId]);
 
-  const save = (nextSession: GameSession<unknown, unknown>, completedMove?: CompletedMove) => {
+  const save = (
+    nextSession: GameSession<unknown, unknown>,
+    completedMove?: CompletedMove,
+    nextPendingPromotion: PendingPromotion | null = null,
+  ) => {
     const result = persistSession(
-      adapter, storage, nextSession, mode, lesson, initialLesson, completedMove,
+      adapter, storage, nextSession, mode, lesson, initialLesson,
+      completedMove, nextPendingPromotion,
     );
     if (!result.ok) setMessage(result.message);
+  };
+
+  const handleExit = () => {
+    setPendingPromotion(null);
+    save(session);
+    onExit?.();
   };
 
   useEffect(() => {
@@ -319,8 +384,16 @@ export function GameScreen({
     }
     if (candidates.length > 1 && adapter.promotionForMove
       && candidates.every((move) => adapter.promotionForMove?.(move) !== undefined)) {
-      setPendingPromotion({ moves: candidates });
+      const from = session.selected ? positionToSquare(session.selected) : undefined;
+      const to = positionToSquare(position);
+      if (!from || !to) {
+        rejectMove();
+        return;
+      }
+      const nextPendingPromotion = { from, to, moves: candidates };
+      setPendingPromotion(nextPendingPromotion);
       setMessage('小兵抵達城堡頂端！請選一位新夥伴。');
+      save(session, undefined, nextPendingPromotion);
       return;
     }
     completeMove(candidates[0]);
@@ -365,7 +438,7 @@ export function GameScreen({
   return (
     <main className={`game-screen game-screen-${adapter.id}`}>
       <header className="game-header">
-        <button className="quiet-button" type="button" onClick={onExit}>← 回森林地圖</button>
+        <button className="quiet-button" type="button" onClick={handleExit}>← 回森林地圖</button>
         <h1>{adapter.title}</h1>
       </header>
       <div className="game-layout">
@@ -467,7 +540,7 @@ export function GameScreen({
                   ? session.result.winner === 'first' ? '白方' : '黑方'
                   : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
           <button type="button" onClick={handleRestart}>再玩一次</button>
-          <button type="button" onClick={onExit}>回森林地圖</button>
+          <button type="button" onClick={handleExit}>回森林地圖</button>
         </section>
       )}
       {paused && (
@@ -478,7 +551,7 @@ export function GameScreen({
             <p>伸伸手、看看遠方，想玩時再回來。</p>
             <button type="button" onClick={() => setPaused(false)}>繼續玩</button>
             <button type="button" onClick={handleRestart}>重新開始</button>
-            <button type="button" onClick={onExit}>回森林地圖</button>
+            <button type="button" onClick={handleExit}>回森林地圖</button>
           </div>
         </section>
       )}

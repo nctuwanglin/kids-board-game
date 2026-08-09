@@ -1,7 +1,9 @@
 import { findNpcMove } from '../../src/core/npc/search';
 import { getGameRules } from '../../src/core/game/registry';
 import { evaluateChess } from '../../src/games/chess/evaluate';
+import { LESSONS } from '../../src/features/lessons/catalog';
 import {
+  chessPieceAt,
   chessRules,
   chessState,
   chessStatus,
@@ -107,6 +109,46 @@ it.each([
 
 it('rejects an invalid position at the public state-construction boundary', () => {
   expect(() => chessState('8/8/8/8/8/8/4k3/4K3 w - - 0 1')).toThrow('Invalid chess state');
+});
+
+it.each([
+  ['nine pawns', '7k/pppppppp/8/p7/8/8/8/K7 w - - 0 1'],
+  ['an unpaid extra queen', '7k/8/8/8/8/8/PPPPPPPP/K2QQ3 w - - 0 1'],
+  ['an unpaid extra rook', '7k/8/8/8/8/8/PPPPPPPP/KRRR4 w - - 0 1'],
+])('rejects impossible material: %s', (_name, fen) => {
+  expect(() => chessState(fen)).toThrow('Invalid chess state');
+  expect(() => chessRules.deserialize({ version: 1, initialFen: fen, fen, moves: [] }))
+    .toThrow('Invalid chess state');
+});
+
+it('accepts promotion surplus paid for by a missing pawn across serialization', () => {
+  const before = chessState('7k/P7/8/8/8/8/1PPPPPPP/K2Q4 w - - 0 1');
+  const promoted = play(before, 'a7a8q');
+
+  expect(chessRules.deserialize(chessRules.serialize(promoted))).toEqual(promoted);
+  expect(chessRules.legalMoves(promoted).length).toBeGreaterThan(0);
+});
+
+it('teaches rook, bishop, and knight movement with a move-specific success target', () => {
+  const lesson = LESSONS.chess.find(({ id }) => id === 'chess-moves')!;
+  const pieceAt = (square: Parameters<typeof squareToPosition>[0]) => (
+    chessPieceAt(lesson.initialState, squareToPosition(square))?.type
+  );
+  const succeeds = (moveCode: string) => {
+    const move = chessRules.legalMoves(lesson.initialState).find((candidate) => uci(candidate) === moveCode)!;
+    return lesson.successMovePredicate?.(
+      lesson.initialState,
+      move,
+      chessRules.applyMove(lesson.initialState, move),
+    );
+  };
+
+  expect([pieceAt('d2'), pieceAt('b2'), pieceAt('f3')]).toEqual(['r', 'b', 'n']);
+  expect(lesson.successPredicate(lesson.initialState)).toBe(false);
+  expect(succeeds('d2d4')).toBe(true);
+  expect(succeeds('b2e5')).toBe(true);
+  expect(succeeds('f3h4')).toBe(true);
+  expect(succeeds('h1g1')).toBe(false);
 });
 
 it('registers chess and gives the NPC only a legal move', () => {

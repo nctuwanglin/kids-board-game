@@ -1,7 +1,9 @@
 import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
 import {
+  chessPieceAt,
   chessRules,
   chessState,
+  squareToPosition,
   type ChessMove,
   type ChessState,
 } from '../../games/chess/rules';
@@ -386,9 +388,25 @@ const checkersLessons: readonly CheckersLesson[] = [
 ] as const;
 
 const chessPiecesState = chessRules.initialState();
-const chessMovesState = chessState('7k/7p/8/8/8/8/PP1R4/7K w - - 0 1');
+const chessMovesState = chessState('k7/8/8/8/8/5N2/1B1R4/7K w - - 0 1');
 const chessMiniState = chessState('7k/6pp/8/8/8/8/PP1Q4/7K w - - 0 1');
 const chessFullState = chessRules.initialState();
+
+function completedChessMovementLesson(
+  beforeState: ChessState,
+  move: ChessMove,
+  afterState: ChessState,
+): boolean {
+  const piece = chessPieceAt(beforeState, squareToPosition(move.from));
+  if (!piece || (piece.type !== 'r' && piece.type !== 'b' && piece.type !== 'n')) return false;
+  const legalMove = chessRules.legalMoves(beforeState).find((candidate) => (
+    candidate.from === move.from && candidate.to === move.to
+    && candidate.promotion === move.promotion
+  ));
+  if (!legalMove) return false;
+  return JSON.stringify(chessRules.serialize(chessRules.applyMove(beforeState, legalMove)))
+    === JSON.stringify(chessRules.serialize(afterState));
+}
 
 const chessLessons: readonly ChessLesson[] = [
   {
@@ -410,15 +428,16 @@ const chessLessons: readonly ChessLesson[] = [
     id: 'chess-moves',
     boardSize: '8×8',
     initialState: chessMovesState,
-    goal: '選一個角色，走到亮起來的城堡石板',
+    goal: '讓城堡直走、主教斜走，或讓騎士跳一步',
     voiceKey: 'lesson.chess.moves',
     activity: {
-      title: '六種走法小教室',
-      detail: '比較直走、斜走和騎士跳躍',
+      title: '三種走法小教室',
+      detail: '選一位練習直走、斜走或騎士跳躍',
       pictogram: '↕ ↗ ⤴',
       cueLabel: '西洋棋走法圖',
     },
-    successPredicate: (state) => state.fen !== chessMovesState.fen,
+    successPredicate: () => false,
+    successMovePredicate: completedChessMovementLesson,
     nextLessonId: 'chess-mini',
   },
   {

@@ -103,6 +103,56 @@ expected chessState to throw
 
 GREEN：自訂棋局一致性 validator 套用在 `chessState` 與 history replay／deserialize 邊界，所有 invalid cases 與合法特殊規則同時通過。
 
+### 5. 不可能子力配置防線
+
+RED：`chessState` 與 `deserialize` 都接受九個兵、八兵外加第二皇后、八兵外加第三城堡。
+
+```text
+npm test -- --run tests/unit/chess.test.ts -t "impossible material|promotion surplus"
+Tests 3 failed | 1 passed | 20 skipped
+```
+
+GREEN：每方現在必須恰有一王、至多八兵／十六子；皇后、城堡、主教、騎士超過原始配額的總數，必須由缺少的兵支付。七兵升變成第二皇后的合法序列仍能 serialize／deserialize。
+
+### 6. 升變 pending 跨重載保存
+
+RED：升變 dialog 開啟後沒有保存座標、合法 pending 重載後不恢復、離開路由不清除 pending。
+
+```text
+npm test -- --run tests/components/ChessGameScreen.test.tsx -t "promotion|pending"
+Tests 3 failed | 2 passed | 12 skipped
+```
+
+GREEN：存檔只保存 `{from,to}`；重載時完全不信任 payload，而是由目前棋局重新推導並要求 q/r/b/n 四個合法候選。合法 pending 恢復 dialog 與棋盤鎖定，Enter／Space 純鍵盤選擇只套用一次；tampered、格式錯誤、過期座標在記憶體／UI 丟棄且不被正規化成有效值，下一次正常保存即移除。完成升變、悔棋、重開與三種離開入口都清除 pending。
+
+```text
+npm test -- --run tests/components/ChessGameScreen.test.tsx -t "promotion|pending|expired|tampered"
+Test Files 1 passed
+Tests 6 passed | 12 skipped
+```
+
+### 7. 誠實的走法課程與 event progress
+
+RED：舊 fixture 的預期主教位置實為兵、騎士位置為空，且沒有 `successMovePredicate`。
+
+```text
+npm test -- --run tests/unit/chess.test.ts -t "teaches rook"
+Tests 1 failed | 24 skipped
+```
+
+GREEN：fixture 明確提供可移動的城堡、主教、騎士，文案同步改為三種走法。progress 只接受這三種棋子的合法 move event，並要求 after state 精確等於實際套用結果；直接測試三者移動成功、國王移動不會誤過關。
+
+### 8. Responsive 整體幾何與 mutation 驗證
+
+第一輪 RED 揭露 compact 48px 按鈕的 3px border 使 `client` 為 42px、角落 badge 的 `scroll` 為 45px；內容仍完整位於 48px outer border-box，因此修正裁切判準為同時比較 rect／client／scroll，只有 scroll extent 超過 outer rect 才視為裁切。
+
+完整 geometry guard 逐一驗證可見 interactive controls 能捲入 viewport、48px 操作目標、主要面板與 overview bounds、正面積 control／跨面板 overlap、水平 document overflow 與 clipped content。狀態涵蓋 compact 白方、交棒、黑方、升變 dialog、終局，以及三個 direct-board viewport。
+
+兩次暫時 mutation 都如預期 RED，之後已移除：
+
+- 把 tools 絕對定位到頂端，測試抓到 header／coach／tools 的 control 與 panel overlap。
+- 把 compact controls 改為 500px hidden panel 並加入 650px child，測試同時抓到 viewport 越界與 clipping。
+
 ## 最終驗證
 
 ```text
@@ -115,12 +165,14 @@ Tests 45 passed
 ```text
 npm test -- --run
 Test Files 12 passed
-Tests 182 passed
+Tests 192 passed（以 `--maxWorkers=1` 完整回歸）
 ```
+
+預設並行 Vitest 兩次皆只有既有 Checkers NPC 壓力測試在 5.08–5.32 秒碰到 5 秒 timeout；同一測試單跑 2.45 秒通過，完整單 worker 回歸 192/192 通過。本輪未為了環境負載放寬或改動無關 Checkers 測試。
 
 ```text
 npm run test:e2e
-8 passed
+11 passed
 ```
 
 Playwright 真實瀏覽器量測涵蓋：
@@ -128,7 +180,9 @@ Playwright 真實瀏覽器量測涵蓋：
 - Chess 390×844：64 個 direct gridcell，全部至少 48×48px、無重疊、無水平溢位。
 - Chess 768×1024：64 個 direct gridcell，全部至少 48×48px、無重疊、無水平溢位。
 - Chess 1024×768：64 個 direct gridcell，全部至少 48×48px、無重疊、無水平溢位。
-- Chess 375×812：compact overview + 16 個 48px 棋子按鈕 + 48px 合法落點按鈕，可完成落子、無重疊、無水平溢位。
+- Chess 375×812：compact overview + 白／黑方各 16 個 48px 棋子按鈕 + 48px 合法落點按鈕，可完成落子與交棒。
+- Chess 375×812 promotion：overview、四個選項、modal bounds／裁切／重疊全數通過。
+- Chess 375×812 terminal：overview、操作盤、工具列與終局卡 bounds／裁切／重疊全數通過。
 - 既有 Checkers 623、624、768、1024 viewport 回歸同時全綠。
 
 ```text
@@ -157,6 +211,7 @@ exit 0
 - `src/features/play/ModePicker.tsx`
 - `src/app/App.tsx`
 - `src/app/app.css`
+- `package.json`（只在 Playwright script 移除衝突的 `NO_COLOR`）
 - `tests/unit/chess.test.ts`（新增）
 - `tests/unit/session.test.ts`
 - `tests/components/ChessGameScreen.test.tsx`（新增）
@@ -168,4 +223,4 @@ exit 0
 - 棋子使用系統 Unicode chess glyph；已提供文字 accessible name 與 `△`／`●` side cue，但不同作業系統字型外觀仍可能略有差異，需在目標家庭裝置做人工視覺抽查。
 - NPC expert 深度搜尋受共享 1.5 秒 deadline 限制，會安全回退到已完成評估的合法 root move；低階裝置棋力可能因此下降，但不會卡住或產生非法著法。
 - 自動測試已覆蓋規則與裝置尺寸；3–5 歲兒童能否理解棋子圖像、課程語音與 compact tray，仍需要規格所要求的實際幼兒可用性測試。
-- Playwright 執行時只有 `NO_COLOR`／`FORCE_COLOR` 環境 warning，沒有產品或測試 failure。
+- Playwright script 以 `env -u NO_COLOR` 移除執行環境與 `FORCE_COLOR` 的衝突；最終完整輸出無該 warning。

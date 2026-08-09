@@ -69,8 +69,26 @@ function requirePiece(game: Chess, square: Square, type: PieceSymbol, color: Col
   if (piece?.type !== type || piece.color !== color) throw invalidState();
 }
 
+function validateMaterial(
+  pieces: readonly { readonly type: PieceSymbol; readonly color: Color }[],
+  color: Color,
+): void {
+  const side = pieces.filter((piece) => piece.color === color);
+  const count = (type: PieceSymbol) => side.filter((piece) => piece.type === type).length;
+  const pawns = count('p');
+  if (count('k') !== 1 || pawns > 8 || side.length > 16) throw invalidState();
+
+  const promotionSurplus = Math.max(0, count('q') - 1)
+    + Math.max(0, count('r') - 2)
+    + Math.max(0, count('b') - 2)
+    + Math.max(0, count('n') - 2);
+  if (promotionSurplus > 8 - pawns) throw invalidState();
+}
+
 function validatePosition(game: Chess): void {
   const pieces = game.board().flatMap((row) => row.filter((piece) => piece !== null));
+  validateMaterial(pieces, 'w');
+  validateMaterial(pieces, 'b');
   const whiteKing = pieces.find((piece) => piece.type === 'k' && piece.color === 'w');
   const blackKing = pieces.find((piece) => piece.type === 'k' && piece.color === 'b');
   if (!whiteKing || !blackKing) throw invalidState();

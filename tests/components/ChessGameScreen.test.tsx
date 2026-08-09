@@ -28,12 +28,14 @@ function savedGame(
   mode: 'single' | 'local-two-player',
   lessonId: ChessLessonId | null = null,
   history: readonly ChessState[] = [],
+  pendingPromotion?: { from: string; to: string },
 ) {
   return {
     mode,
     lessonId,
     state: chessRules.serialize(state),
     history: history.map((item) => chessRules.serialize(item)),
+    ...(pendingPromotion ? { pendingPromotion } : {}),
   };
 }
 
@@ -55,7 +57,7 @@ afterEach(() => {
 
 const CHESS_ACTIVITIES: readonly { id: ChessLessonId; title: string; cueLabel: string }[] = [
   { id: 'chess-pieces', title: '城堡棋子認識站', cueLabel: '六種西洋棋子圖' },
-  { id: 'chess-moves', title: '六種走法小教室', cueLabel: '西洋棋走法圖' },
+  { id: 'chess-moves', title: '三種走法小教室', cueLabel: '西洋棋走法圖' },
   { id: 'chess-mini', title: '守護國王迷你局', cueLabel: '守護國王圖' },
   { id: 'chess-full', title: '8×8 完整對局', cueLabel: '完整西洋棋盤圖' },
 ];
@@ -123,7 +125,8 @@ it('renders 32 named chess pictograms with shape and side cues', () => {
   expect(container.querySelectorAll('.chess-piece-second .side-cue')).toHaveLength(16);
 });
 
-it('waits for an explicit keyboard-accessible four-piece promotion choice', () => {
+it('waits for a keyboard-only promotion choice and persists pending coordinates first', async () => {
+  const user = userEvent.setup();
   const storage = new MemoryStorage();
   const data = createDefaultAppData();
   const before = chessState('8/P7/8/8/8/8/8/k6K w - - 0 1');
@@ -142,10 +145,112 @@ it('waits for an explicit keyboard-accessible four-piece promotion choice', () =
     expect(button).toHaveAttribute('data-target-size', '48px');
   }
   expect(loadSaved(storage, 'chess:local-two-player:free')).toEqual(before);
+  const pending = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}')
+    .savedGames['chess:local-two-player:free'].pendingPromotion;
+  expect(pending).toEqual({ from: 'a7', to: 'a8' });
 
-  fireEvent.keyDown(screen.getByRole('button', { name: '升變成城堡' }), { key: 'Enter' });
-  fireEvent.click(screen.getByRole('button', { name: '升變成城堡' }));
-  expect(chessPieceAt(loadSaved(storage, 'chess:local-two-player:free'), squareToPosition('a8'))?.type).toBe('r');
+  screen.getByRole('button', { name: '升變成城堡' }).focus();
+  await user.keyboard('{Enter}');
+  const saved = loadSaved(storage, 'chess:local-two-player:free');
+  expect(chessPieceAt(saved, squareToPosition('a8'))?.type).toBe('r');
+  expect(saved.moves).toHaveLength(1);
+  expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}')
+    .savedGames['chess:local-two-player:free'].pendingPromotion).toBeUndefined();
+});
+
+it('restores a valid pending promotion by re-deriving all four current legal moves', async () => {
+  const user = userEvent.setup();
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const before = chessState('8/P7/8/8/8/8/8/k6K w - - 0 1');
+  data.savedGames['chess:local-two-player:free'] = savedGame(
+    before, 'local-two-player', null, [], { from: 'a7', to: 'a8' },
+  );
+  saveAppData(storage, data);
+  const first = render(
+    <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+
+  expect(screen.getByRole('dialog', { name: '選擇升變棋子' })).toBeVisible();
+  expect(screen.getAllByRole('gridcell').every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
+  screen.getByRole('button', { name: '升變成皇后' }).focus();
+  await user.keyboard(' ');
+  expect(loadSaved(storage, 'chess:local-two-player:free').moves).toHaveLength(1);
+  first.unmount();
+
+  render(<GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+  expect(screen.queryByRole('dialog', { name: '選擇升變棋子' })).not.toBeInTheDocument();
+  expect(chessPieceAt(
+    loadSaved(storage, 'chess:local-two-player:free'), squareToPosition('a8'),
+  )?.type).toBe('q');
+});
+
+it.each([
+  ['tampered destination', { from: 'a7', to: 'h8' }],
+  ['malformed square', { from: 'a7', to: 'a9' }],
+  ['expired coordinates', { from: 'a6', to: 'a7' }],
+])('ignores a $s pending promotion payload', (_name, pendingPromotion) => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const before = chessState('8/P7/8/8/8/8/8/k6K w - - 0 1');
+  data.savedGames['chess:local-two-player:free'] = savedGame(
+    before, 'local-two-player', null, [], pendingPromotion,
+  );
+  saveAppData(storage, data);
+
+  render(<GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+  expect(screen.queryByRole('dialog', { name: '選擇升變棋子' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/a7.*白方小兵棋/)).toBeVisible();
+  expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}')
+    .savedGames['chess:local-two-player:free'].pendingPromotion).toEqual(pendingPromotion);
+});
+
+it('clears restored pending promotion through undo, restart, and route exit', () => {
+  const before = chessState('8/P7/8/8/8/8/8/k6K w - - 0 1');
+  const makeStorage = () => {
+    const storage = new MemoryStorage();
+    const data = createDefaultAppData();
+    data.savedGames['chess:local-two-player:free'] = savedGame(
+      before, 'local-two-player', null, [], { from: 'a7', to: 'a8' },
+    );
+    saveAppData(storage, data);
+    return storage;
+  };
+  const pendingValue = (storage: MemoryStorage) => JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}')
+    .savedGames['chess:local-two-player:free'].pendingPromotion;
+
+  const undoStorage = makeStorage();
+  const undoView = render(
+    <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={undoStorage} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
+  expect(pendingValue(undoStorage)).toBeUndefined();
+  expect(screen.queryByRole('dialog', { name: '選擇升變棋子' })).not.toBeInTheDocument();
+  undoView.unmount();
+
+  const restartStorage = makeStorage();
+  const restartView = render(
+    <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={restartStorage} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '暫停' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新開始' }));
+  expect(pendingValue(restartStorage)).toBeUndefined();
+  restartView.unmount();
+
+  const exitStorage = makeStorage();
+  const onExit = vi.fn();
+  render(
+    <GameScreen
+      gameId="chess"
+      mode="local-two-player"
+      npcDifficulty="practice"
+      storage={exitStorage}
+      onExit={onExit}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /回森林地圖/ }));
+  expect(pendingValue(exitStorage)).toBeUndefined();
+  expect(onExit).toHaveBeenCalledOnce();
 });
 
 it('restores and isolates Chess saves across mode and lesson slots', () => {
