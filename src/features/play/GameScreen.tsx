@@ -77,6 +77,7 @@ const PROMOTION_CHOICES: readonly {
   { promotion: 'b', label: '升變成主教', glyph: '♗' },
   { promotion: 'n', label: '升變成騎士', glyph: '♘' },
 ];
+const SINGLE_HUMAN_PLAYER = 'first' as const;
 
 function lessonSucceeded(
   lesson: PlayLesson,
@@ -127,6 +128,7 @@ function isSquare(value: unknown): value is Square {
 function restorePendingPromotion(
   adapter: GameAdapter,
   state: unknown,
+  mode: GameMode,
   value: unknown,
 ): PendingPromotion | null {
   if (adapter.id !== 'chess' || typeof value !== 'object' || value === null || Array.isArray(value)
@@ -136,7 +138,9 @@ function restorePendingPromotion(
 
   const from = squareToPosition(pending.from);
   const to = squareToPosition(pending.to);
-  if (adapter.rules.playerAt(state, from) !== adapter.rules.currentPlayer(state)) return null;
+  const currentPlayer = adapter.rules.currentPlayer(state);
+  if (mode === 'single' && currentPlayer !== SINGLE_HUMAN_PLAYER) return null;
+  if (adapter.rules.playerAt(state, from) !== currentPlayer) return null;
   const moves = adapter.moveCandidatesAt(state, from, to);
   const promotions = moves.map((move) => adapter.promotionForMove?.(move));
   if (moves.length !== PROMOTION_CHOICES.length
@@ -167,7 +171,7 @@ function restoreGame(
       || history.some((historyState) => !adapter.stateFitsLesson(historyState, lesson))) {
       return fallbackGame;
     }
-    const pendingPromotion = restorePendingPromotion(adapter, state, entry.pendingPromotion);
+    const pendingPromotion = restorePendingPromotion(adapter, state, mode, entry.pendingPromotion);
     const session = {
       ...fallback,
       state,
@@ -303,7 +307,7 @@ export function GameScreen({
   }, [showHandoff]);
 
   useEffect(() => {
-    if (!npcOwnsTurn || paused) return undefined;
+    if (!npcOwnsTurn || paused || pendingPromotion) return undefined;
     const timeout = window.setTimeout(() => {
       try {
         const npcMove = findNpcMove(adapter.rules, session.state, {
@@ -327,7 +331,10 @@ export function GameScreen({
       }
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [adapter, initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn, paused, session, storage]);
+  }, [
+    adapter, initialLesson, lesson, mode, npcDifficulty, npcOwnsTurn,
+    paused, pendingPromotion, session, storage,
+  ]);
 
   const rejectMove = () => {
     setShakeMarker((marker) => marker + 1);

@@ -185,6 +185,57 @@ it('restores a valid pending promotion by re-deriving all four current legal mov
   )?.type).toBe('q');
 });
 
+it('discards a single-player NPC promotion payload and lets the NPC move without stale pending', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const before = chessState('7k/8/8/8/8/8/p7/7K b - - 0 1');
+  data.savedGames['chess:single:free'] = savedGame(
+    before, 'single', null, [], { from: 'a2', to: 'a1' },
+  );
+  saveAppData(storage, data);
+  render(<GameScreen gameId="chess" mode="single" npcDifficulty="practice" storage={storage} />);
+
+  expect(screen.queryByRole('dialog', { name: '選擇升變棋子' })).not.toBeInTheDocument();
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+  await act(async () => vi.advanceTimersByTime(250));
+
+  const saved = loadSaved(storage, 'chess:single:free');
+  expect(saved.moves).toHaveLength(1);
+  expect(chessRules.currentPlayer(saved)).toBe('first');
+  expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}')
+    .savedGames['chess:single:free'].pendingPromotion).toBeUndefined();
+  expect(screen.queryByRole('dialog', { name: '選擇升變棋子' })).not.toBeInTheDocument();
+});
+
+it('restores a single-player human promotion payload', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const before = chessState('8/P7/8/8/8/8/8/k6K w - - 0 1');
+  data.savedGames['chess:single:free'] = savedGame(
+    before, 'single', null, [], { from: 'a7', to: 'a8' },
+  );
+  saveAppData(storage, data);
+
+  render(<GameScreen gameId="chess" mode="single" npcDifficulty="practice" storage={storage} />);
+  expect(screen.getByRole('dialog', { name: '選擇升變棋子' })).toBeVisible();
+});
+
+it('restores a local black-player promotion payload', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const before = chessState('7k/8/8/8/8/8/p7/7K b - - 0 1');
+  data.savedGames['chess:local-two-player:free'] = savedGame(
+    before, 'local-two-player', null, [], { from: 'a2', to: 'a1' },
+  );
+  saveAppData(storage, data);
+
+  render(
+    <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+  expect(screen.getByRole('dialog', { name: '選擇升變棋子' })).toBeVisible();
+});
+
 it.each([
   ['tampered destination', { from: 'a7', to: 'h8' }],
   ['malformed square', { from: 'a7', to: 'a9' }],

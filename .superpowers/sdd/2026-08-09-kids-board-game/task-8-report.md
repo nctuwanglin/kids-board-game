@@ -153,6 +153,41 @@ GREEN：fixture 明確提供可移動的城堡、主教、騎士，文案同步�
 - 把 tools 絕對定位到頂端，測試抓到 header／coach／tools 的 control 與 panel overlap。
 - 把 compact controls 改為 500px hidden panel 並加入 650px child，測試同時抓到 viewport 越界與 clipping。
 
+### 9. 單人 NPC 升變 pending ownership
+
+RED：single 模式黑方合法 `a2→a1` pending 會恢復成人類 promotion dialog；同時 `npcOwnsTurn` 為真、NPC timer 也會啟動，形成 stale dialog 與 NPC 落子 race。
+
+```text
+npm test -- --run tests/components/ChessGameScreen.test.tsx \
+  -t "single-player NPC promotion|single-player human promotion|local black-player promotion"
+Tests 1 failed | 2 passed | 18 skipped
+```
+
+GREEN：pending restore 現在接收 mode，single 模式只允許目前的人類 owner（現為白方／`first`）恢復；local 模式仍允許雙方。NPC effect 另以 `pendingPromotion` 明確 gate。直接 regression 證明 single 黑方 payload 不出 dialog、NPC 250ms 後正常完成一步且正常存檔移除 stale pending；single 白方與 local 黑方仍恢復四選項 dialog。
+
+```text
+npm test -- --run tests/components/ChessGameScreen.test.tsx \
+  -t "single-player NPC promotion|single-player human promotion|local black-player promotion|promotion|pending"
+Test Files 1 passed
+Tests 9 passed | 12 skipped
+```
+
+### 10. 跨平台 Playwright launcher
+
+原先 `env -u NO_COLOR` 只適用 POSIX shell。RED 直接執行尚不存在的 `scripts/run-playwright.mjs --help` 得到 `MODULE_NOT_FOUND`；第一個 GREEN 嘗試也揭露 `playwright/cli` 未由套件 exports 公開。最終 launcher 經由已公開的 `playwright/package.json` 定位 bin `cli.js`，用 `process.execPath` spawn，複製環境後刪除 `NO_COLOR`，並轉送 argv、stdio、signal 與 exit code。
+
+```text
+node scripts/run-playwright.mjs --help
+npm run test:e2e -- --help
+exit 0；global/test help 正常，無 NO_COLOR/FORCE_COLOR warning
+```
+
+### 11. 標準 Vitest 穩定執行
+
+Round 1 的預設並行完整套件兩次都只有既有 Checkers NPC deadline 壓力測試在 5.08–5.32 秒碰到 5 秒 timeout；同一測試單跑為 2.45 秒。根因是 test-file worker 並行競爭 CPU，而非 Checkers contract 或 timeout 過嚴。
+
+`vite.config.ts` 設定 `maxWorkers: 1`，未修改、跳過或放寬任何 Checkers 斷言／timeout。修正後依 gate 只跑一次標準指令，195/195 通過；本次完整 suite 為 24.34 秒，tradeoff 是以較長 wall time 換取穩定的 CPU deadline 測試。
+
 ## 最終驗證
 
 ```text
@@ -165,10 +200,11 @@ Tests 45 passed
 ```text
 npm test -- --run
 Test Files 12 passed
-Tests 192 passed（以 `--maxWorkers=1` 完整回歸）
+Tests 195 passed
+Duration 24.34s
 ```
 
-預設並行 Vitest 兩次皆只有既有 Checkers NPC 壓力測試在 5.08–5.32 秒碰到 5 秒 timeout；同一測試單跑 2.45 秒通過，完整單 worker 回歸 192/192 通過。本輪未為了環境負載放寬或改動無關 Checkers 測試。
+Vitest 的單 worker concurrency 已是 repo config，因此呼叫者不需另加 CLI flag，標準 `npm test -- --run` 本身即使用穩定設定。
 
 ```text
 npm run test:e2e
@@ -211,7 +247,9 @@ exit 0
 - `src/features/play/ModePicker.tsx`
 - `src/app/App.tsx`
 - `src/app/app.css`
-- `package.json`（只在 Playwright script 移除衝突的 `NO_COLOR`）
+- `package.json`（Playwright script 改由跨平台 Node launcher 執行）
+- `scripts/run-playwright.mjs`（新增）
+- `vite.config.ts`（Vitest `maxWorkers: 1`）
 - `tests/unit/chess.test.ts`（新增）
 - `tests/unit/session.test.ts`
 - `tests/components/ChessGameScreen.test.tsx`（新增）
@@ -223,4 +261,4 @@ exit 0
 - 棋子使用系統 Unicode chess glyph；已提供文字 accessible name 與 `△`／`●` side cue，但不同作業系統字型外觀仍可能略有差異，需在目標家庭裝置做人工視覺抽查。
 - NPC expert 深度搜尋受共享 1.5 秒 deadline 限制，會安全回退到已完成評估的合法 root move；低階裝置棋力可能因此下降，但不會卡住或產生非法著法。
 - 自動測試已覆蓋規則與裝置尺寸；3–5 歲兒童能否理解棋子圖像、課程語音與 compact tray，仍需要規格所要求的實際幼兒可用性測試。
-- Playwright script 以 `env -u NO_COLOR` 移除執行環境與 `FORCE_COLOR` 的衝突；最終完整輸出無該 warning。
+- Playwright Node launcher 在所有平台以複製後的環境移除 `NO_COLOR`；最終完整輸出無該 warning。

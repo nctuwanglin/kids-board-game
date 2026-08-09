@@ -8,5 +8,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./tests/setup.ts'],
     exclude: [...configDefaults.exclude, 'tests/e2e/**'],
+    maxWorkers: 1,
   },
 });
