@@ -59,11 +59,12 @@ export function BoardView({
 }: BoardViewProps) {
   return (
     <div
-      aria-label={boardLabel}
+      aria-label={`${boardLabel}${rotated ? '，第二位玩家方向' : ''}`}
       className={`${boardClassName} board-size-${size}${target48 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}${shakeMarker > 0 ? ` shake shake-${shakeMarker % 2 === 0 ? 'even' : 'odd'}` : ''}`}
       data-target-cell-size={target48 ? '48px' : undefined}
       data-board-columns={cols}
       data-board-rows={rows}
+      data-board-orientation={rotated ? 'second-player' : 'first-player'}
       data-shake-marker={shakeMarker}
       role="grid"
       style={{ '--board-size': size, '--board-cols': cols, '--board-rows': rows } as React.CSSProperties}

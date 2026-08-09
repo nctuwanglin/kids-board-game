@@ -6,6 +6,7 @@ import { getCompletedLessons } from '../lessons/progress';
 type ForestMapProps = {
   onSelect: (gameId: GameId) => void;
   onOpenTreehouse?: () => void;
+  onOpenParentArea?: () => void;
   data?: AppDataV1;
 };
 
@@ -35,6 +36,7 @@ function KingdomSignature({ gameId }: { gameId: GameId }) {
 export function ForestMap({
   onSelect,
   onOpenTreehouse = () => undefined,
+  onOpenParentArea = () => undefined,
   data = createDefaultAppData(),
 }: ForestMapProps) {
   return (
@@ -56,6 +58,17 @@ export function ForestMap({
       >
         <span aria-hidden="true">🐰🏡</span>
         <span><strong>我的樹屋</strong><small>看看故事貼紙</small></span>
+      </button>
+
+      <button
+        aria-label="家長專區"
+        className="parent-entry"
+        data-target-size="48px"
+        type="button"
+        onClick={onOpenParentArea}
+      >
+        <span aria-hidden="true">📖</span>
+        <span><strong>家長專區</strong><small>查看進度與設定</small></span>
       </button>
 
       <section className="kingdom-grid" aria-label="五個棋盤王國">
@@ -95,7 +108,7 @@ export function ForestMap({
       <nav className="bottom-nav" aria-label="主要導覽">
         <button type="button">地圖</button>
         <button type="button" onClick={onOpenTreehouse}>寶物</button>
-        <button type="button">設定</button>
+        <button type="button" onClick={onOpenParentArea}>家長設定</button>
       </nav>
     </main>
   );

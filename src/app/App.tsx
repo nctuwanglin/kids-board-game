@@ -13,11 +13,13 @@ import { GameScreen } from '../features/play/GameScreen';
 import { ModePicker } from '../features/play/ModePicker';
 import type { GameLessonId } from '../features/lessons/catalog';
 import { Treehouse } from '../features/rewards/Treehouse';
+import { ParentArea } from '../features/parents/ParentArea';
 import './app.css';
 
 type Screen =
   | { page: 'map' }
   | { page: 'treehouse' }
+  | { page: 'parent' }
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
@@ -32,12 +34,14 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
   const [initialLoad] = useState(() => loadAppData(appStorage));
   const [appData, setAppData] = useState(initialLoad.data);
+  const [storageWarning, setStorageWarning] = useState(initialLoad.warning);
   const savedInitialReconciliation = useRef(false);
 
   useEffect(() => {
     if (!initialLoad.reconciled || savedInitialReconciliation.current) return;
     savedInitialReconciliation.current = true;
-    saveAppData(appStorage, initialLoad.data);
+    const result = saveAppData(appStorage, initialLoad.data);
+    if (!result.ok) setStorageWarning('storage-unavailable');
   }, [appStorage, initialLoad]);
 
   if (screen.page === 'map') {
@@ -46,6 +50,25 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         data={appData}
         onSelect={(gameId) => setScreen({ page: 'mode', gameId })}
         onOpenTreehouse={() => setScreen({ page: 'treehouse' })}
+        onOpenParentArea={() => setScreen({ page: 'parent' })}
+      />
+    );
+  }
+
+  if (screen.page === 'parent') {
+    return (
+      <ParentArea
+        data={appData}
+        initialWarning={storageWarning}
+        storage={appStorage}
+        onBack={() => setScreen({ page: 'map' })}
+        onChange={setAppData}
+        onStorageUnavailable={() => setStorageWarning('storage-unavailable')}
+        onReset={(nextData) => {
+          setAppData(nextData);
+          setStorageWarning(undefined);
+          setScreen({ page: 'map' });
+        }}
       />
     );
   }
@@ -56,7 +79,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         data={appData}
         onBack={() => setScreen({ page: 'map' })}
         onChange={(nextData) => {
-          saveAppData(appStorage, nextData);
+          const result = saveAppData(appStorage, nextData);
+          if (!result.ok) setStorageWarning('storage-unavailable');
           setAppData(nextData);
         }}
       />
@@ -67,13 +91,21 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
     return (
       <GameScreen
         key={`${screen.gameId}:${screen.mode}:${screen.lessonId ?? 'free'}`}
+        data={appData}
         gameId={screen.gameId}
         mode={screen.mode}
         npcDifficulty={screen.difficulty}
         initialLesson={screen.lessonId}
+        settings={appData.settings}
         storage={appStorage}
+        onStorageUnavailable={() => setStorageWarning('storage-unavailable')}
+        onDataChange={setAppData}
         onExit={() => {
-          setAppData(loadAppData(appStorage).data);
+          const nextLoad = loadAppData(appStorage);
+          if (storageWarning !== 'storage-unavailable' || nextLoad.warning) {
+            setAppData(nextLoad.data);
+          }
+          if (nextLoad.warning) setStorageWarning(nextLoad.warning);
           setScreen({ page: 'map' });
         }}
       />

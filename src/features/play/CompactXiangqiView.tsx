@@ -5,6 +5,7 @@ interface CompactXiangqiViewProps {
   readonly cells: readonly BoardCellViewModel[];
   readonly currentPlayer: Player;
   readonly disabled?: boolean;
+  readonly rotated?: boolean;
   readonly onPositionPress: (position: Position) => void;
 }
 
@@ -16,6 +17,7 @@ export function CompactXiangqiView({
   cells,
   currentPlayer,
   disabled = false,
+  rotated = false,
   onPositionPress,
 }: CompactXiangqiViewProps) {
   const selected = cells.find((cell) => cell.selected);
@@ -26,8 +28,15 @@ export function CompactXiangqiView({
   const sideName = currentPlayer === 'first' ? '紅方' : '黑方';
 
   return (
-    <div className="compact-xiangqi">
-      <div aria-label="象棋棋盤總覽" className="compact-xiangqi-overview" role="img">
+    <div
+      className={`compact-xiangqi${rotated ? ' compact-board-rotated' : ''}`}
+      data-board-orientation={rotated ? 'second-player' : 'first-player'}
+    >
+      <div
+        aria-label={`象棋棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
+        className="compact-xiangqi-overview"
+        role="img"
+      >
         <span aria-hidden="true" className="compact-xiangqi-river">楚河漢界</span>
         {cells.map((cell) => (
           <span

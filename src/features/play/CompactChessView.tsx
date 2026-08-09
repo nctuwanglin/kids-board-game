@@ -5,6 +5,7 @@ interface CompactChessViewProps {
   readonly cells: readonly BoardCellViewModel[];
   readonly currentPlayer: Player;
   readonly disabled?: boolean;
+  readonly rotated?: boolean;
   readonly onPositionPress: (position: Position) => void;
 }
 
@@ -16,6 +17,7 @@ export function CompactChessView({
   cells,
   currentPlayer,
   disabled = false,
+  rotated = false,
   onPositionPress,
 }: CompactChessViewProps) {
   const selected = cells.find((cell) => cell.selected);
@@ -26,8 +28,15 @@ export function CompactChessView({
   const sideName = currentPlayer === 'first' ? '白方' : '黑方';
 
   return (
-    <div className="compact-chess">
-      <div aria-label="西洋棋棋盤總覽" className="compact-chess-overview" role="img">
+    <div
+      className={`compact-chess${rotated ? ' compact-board-rotated' : ''}`}
+      data-board-orientation={rotated ? 'second-player' : 'first-player'}
+    >
+      <div
+        aria-label={`西洋棋棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
+        className="compact-chess-overview"
+        role="img"
+      >
         {cells.map((cell) => (
           <span
             aria-hidden="true"

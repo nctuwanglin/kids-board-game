@@ -46,8 +46,12 @@ export interface GameScreenProps {
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
+  data?: AppDataV1;
   storage?: StorageAdapter;
+  settings?: AppDataV1['settings'];
   onExit?: () => void;
+  onDataChange?: (data: AppDataV1) => void;
+  onStorageUnavailable?: () => void;
   now?: () => number;
 }
 
@@ -246,7 +250,7 @@ function persistSession(
   pendingPromotion?: PendingPromotion | null,
   sourceData?: AppDataV1,
   independentMove = false,
-): SaveResult & { newRewardIds: string[] } {
+): SaveResult & { newRewardIds: string[]; data: AppDataV1 } {
   let data = reconcileRewards(sourceData ?? loadAppData(storage).data);
   const newRewardIds: string[] = [];
   const award = (event: RewardEvent) => {
@@ -302,7 +306,7 @@ function persistSession(
     data = applyDifficultyRecommendation(data, adapter.id, summary.id);
     award({ type: 'first-completed-game' });
   }
-  return { ...saveAppData(storage, data), newRewardIds };
+  return { ...saveAppData(storage, data), newRewardIds, data };
 }
 
 export function GameScreen({
@@ -310,16 +314,22 @@ export function GameScreen({
   mode,
   npcDifficulty,
   initialLesson,
+  data: appData,
   storage = defaultStorageAdapter(),
+  settings,
   onExit,
+  onDataChange,
+  onStorageUnavailable,
   now = Date.now,
 }: GameScreenProps) {
   const adapter = gameAdapterFor(gameId);
   const lesson = lessonFor(adapter, initialLesson);
   const [openingLoad] = useState(() => loadAppData(storage));
+  const [openingData] = useState(() => appData ?? openingLoad.data);
   const [restoredGame] = useState(() => restoreGame(
-    adapter, mode, initialLesson, storage, npcDifficulty, openingLoad.data,
+    adapter, mode, initialLesson, storage, npcDifficulty, openingData,
   ));
+  const appDataRef = useRef(openingData);
   const [session, setSession] = useState(restoredGame.session);
   const [sessionId, setSessionId] = useState(restoredGame.sessionId);
   const [sessionDifficulty, setSessionDifficulty] = useState(restoredGame.difficulty);
@@ -344,8 +354,9 @@ export function GameScreen({
     restoredGame.pendingPromotion,
   );
   const [rotateTwoPlayerBoard] = useState(
-    () => openingLoad.data.settings.rotateTwoPlayerBoard,
+    () => (settings ?? openingData.settings).rotateTwoPlayerBoard,
   );
+  const [moveHintsEnabled] = useState(() => (settings ?? openingData.settings).moveHints);
   const [message, setMessage] = useState(
     restoredGame.pendingPromotion
       ? '小兵抵達城堡頂端！請選一位新夥伴。'
@@ -361,12 +372,16 @@ export function GameScreen({
     && session.result.status === 'playing'
     && currentPlayer === 'second';
   const gameFinished = session.result.status !== 'playing';
+  const boardRotated = mode === 'local-two-player'
+    && rotateTwoPlayerBoard
+    && currentPlayer === 'second';
 
   useEffect(() => {
     if (!openingLoad.reconciled || savedInitialReconciliation.current) return;
     savedInitialReconciliation.current = true;
-    saveAppData(storage, openingLoad.data);
-  }, [openingLoad, storage]);
+    const result = saveAppData(storage, openingLoad.data);
+    if (!result.ok) onStorageUnavailable?.();
+  }, [onStorageUnavailable, openingLoad, storage]);
 
   useEffect(() => {
     if (gameId !== 'jungle') return undefined;
@@ -416,10 +431,15 @@ export function GameScreen({
       now(),
       completedMove,
       nextPendingPromotion,
-      metadata?.sourceData,
+      metadata?.sourceData ?? appDataRef.current,
       metadata?.independentMove ?? false,
     );
-    if (!result.ok) setMessage(result.message);
+    appDataRef.current = result.data;
+    onDataChange?.(result.data);
+    if (!result.ok) {
+      setMessage(result.message);
+      onStorageUnavailable?.();
+    }
     if (result.newRewardIds.length > 0) {
       setRewardFeedback(result.newRewardIds.flatMap((id) => {
         const reward = rewardById(id);
@@ -561,7 +581,7 @@ export function GameScreen({
     const hintPosition = adapter.hintPosition?.(session.state);
     if (hintPosition) setSession(selectPosition(session, hintPosition));
     setMessage(legalMessageFor(adapter, currentPlayer));
-    const data = loadAppData(storage).data;
+    const data = appDataRef.current;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
     const nextHintCount = sessionHintCount + 1;
     const nextData: AppDataV1 = {
@@ -581,7 +601,7 @@ export function GameScreen({
   const handleRestart = () => {
     const nextSession = makeSession(adapter, mode, initialLesson);
     const nextSessionId = createSessionId();
-    const nextDifficulty = currentDifficulty(loadAppData(storage).data, adapter.id);
+    const nextDifficulty = currentDifficulty(appDataRef.current, adapter.id);
     setSession(nextSession);
     setSessionId(nextSessionId);
     setSessionDifficulty(nextDifficulty);
@@ -649,6 +669,7 @@ export function GameScreen({
               cells={adapter.cells(session, showLegalMoves)}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
+              rotated={boardRotated}
               onPositionPress={handleCellPress}
             />
           ) : compactChess ? (
@@ -656,6 +677,7 @@ export function GameScreen({
               cells={adapter.cells(session, showLegalMoves)}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
+              rotated={boardRotated}
               onPositionPress={handleCellPress}
             />
           ) : compactXiangqi ? (
@@ -663,12 +685,13 @@ export function GameScreen({
               cells={adapter.cells(session, showLegalMoves)}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+              rotated={boardRotated}
               onPositionPress={handleCellPress}
             />
           ) : <BoardView
             cells={adapter.cells(session, showLegalMoves)}
             disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
-            rotated={mode === 'local-two-player' && rotateTwoPlayerBoard && currentPlayer === 'second'}
+            rotated={boardRotated}
             size={adapter.cols(session.state)}
             rows={adapter.rows(session.state)}
             cols={adapter.cols(session.state)}
@@ -690,10 +713,13 @@ export function GameScreen({
           </button>
         </div>
       )}
-      {!jungleTooNarrow && <footer className="game-tools">
-        <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn || gameFinished} onClick={handleHint}>
-          <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>
-        </button>
+      {!jungleTooNarrow && (
+        <footer className={`game-tools${moveHintsEnabled ? '' : ' game-tools--without-hint'}`}>
+        {moveHintsEnabled && (
+          <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn || gameFinished} onClick={handleHint}>
+            <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>
+          </button>
+        )}
         <button
           aria-label="悔棋"
           aria-disabled={npcOwnsTurn || gameFinished}
@@ -706,7 +732,8 @@ export function GameScreen({
         <button aria-label="暫停" type="button" disabled={gameFinished} onClick={() => setPaused(true)}>
           <span role="img" aria-label="暫停樹樁">Ⅱ</span><span>暫停</span>
         </button>
-      </footer>}
+        </footer>
+      )}
       {gameFinished && !jungleTooNarrow && (
         <section aria-label="棋局結束" className="game-over-card" role="status">
           <span aria-label={session.result.status === 'draw' ? '平手樹葉' : '勝利獎盃'} role="img">

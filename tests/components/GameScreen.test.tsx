@@ -547,6 +547,18 @@ it('uses the rabbit hint to reveal a legal destination and records it', async ()
   expect(storage.getItem(STORAGE_KEY)).toContain('"hintCount":1');
 });
 
+it('removes the rabbit hint from view and availability when parent move hints are off', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.settings.moveHints = false;
+  saveAppData(storage, data);
+
+  render(<GameScreen mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+
+  expect(screen.queryByRole('button', { name: '小兔子提示' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: '提示燈籠' })).not.toBeInTheDocument();
+});
+
 it('pauses the board until the child chooses to continue', async () => {
   const user = userEvent.setup();
   render(
@@ -580,6 +592,8 @@ it('shows the local player handoff and rotates only when the setting is enabled'
   expect(screen.getByText('換你囉')).toBeVisible();
   expect(screen.getByText('白棋輪到你')).toBeVisible();
   expect(rotatedRender.container.querySelector('.reversi-board')).toHaveClass('board-rotated');
+  expect(screen.getByRole('grid', { name: '黑白棋棋盤，第二位玩家方向' }))
+    .toHaveAttribute('data-board-orientation', 'second-player');
 
   rotatedRender.unmount();
   const fixedRender = render(

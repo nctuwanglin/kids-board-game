@@ -220,6 +220,27 @@ it('keeps phone portrait playable through a non-interactive overview and 48px tr
     .toBe('second');
 });
 
+it('marks and turns the compact overview for only the second local player when enabled', () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.settings.rotateTwoPlayerBoard = true;
+  saveAppData(storage, data);
+  const { container } = render(
+    <GameScreen gameId="checkers" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+
+  fireEvent.click(screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ })[0]);
+
+  expect(container.querySelector('.compact-checkers')).toHaveClass('compact-board-rotated');
+  expect(container.querySelector('.compact-checkers')).toHaveAttribute(
+    'data-board-orientation',
+    'second-player',
+  );
+  expect(screen.getByRole('img', { name: '跳棋星形棋盤總覽，第二位玩家方向' })).toBeVisible();
+});
+
 it('uses the same compact tray for a lesson with fewer pieces and supports changing selection', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   render(

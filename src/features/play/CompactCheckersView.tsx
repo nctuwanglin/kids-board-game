@@ -5,6 +5,7 @@ interface CompactCheckersViewProps {
   readonly cells: readonly BoardCellViewModel[];
   readonly currentPlayer: Player;
   readonly disabled?: boolean;
+  readonly rotated?: boolean;
   readonly onPositionPress: (position: Position) => void;
 }
 
@@ -19,6 +20,7 @@ export function CompactCheckersView({
   cells,
   currentPlayer,
   disabled = false,
+  rotated = false,
   onPositionPress,
 }: CompactCheckersViewProps) {
   const selected = cells.find((cell) => cell.selected);
@@ -29,8 +31,15 @@ export function CompactCheckersView({
   const playerName = currentPlayer === 'first' ? '紅方' : '藍方';
 
   return (
-    <div className="compact-checkers">
-      <div aria-label="跳棋星形棋盤總覽" className="checkers-overview" role="img">
+    <div
+      className={`compact-checkers${rotated ? ' compact-board-rotated' : ''}`}
+      data-board-orientation={rotated ? 'second-player' : 'first-player'}
+    >
+      <div
+        aria-label={`跳棋星形棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
+        className="checkers-overview"
+        role="img"
+      >
         {cells.map((cell) => (
           <span
             aria-hidden="true"
