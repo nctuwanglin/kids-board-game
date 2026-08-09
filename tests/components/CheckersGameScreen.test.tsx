@@ -8,7 +8,11 @@ import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { LESSONS, type CheckersLessonId } from '../../src/features/lessons/catalog';
 import { GameScreen } from '../../src/features/play/GameScreen';
 import { CHECKERS_COORDS, TOP_CAMP } from '../../src/games/checkers/geometry';
-import { checkersRules, createCheckersState } from '../../src/games/checkers/rules';
+import {
+  checkersRules,
+  createCheckersState,
+  type CheckersState,
+} from '../../src/games/checkers/rules';
 
 const appCss = readFileSync('src/app/app.css', 'utf8');
 const STORAGE_KEY = 'qiqi-forest:v1';
@@ -19,6 +23,20 @@ class MemoryStorage implements StorageAdapter {
   getItem(key: string) { return this.values.get(key) ?? null; }
   setItem(key: string, value: string) { this.writes += 1; this.values.set(key, value); }
   removeItem(key: string) { this.values.delete(key); }
+}
+
+function savedGame(
+  state: CheckersState,
+  mode: 'single' | 'local-two-player',
+  lessonId: CheckersLessonId | null = null,
+  history: readonly CheckersState[] = [],
+) {
+  return {
+    mode,
+    lessonId,
+    state: checkersRules.serialize(state),
+    history: history.map((historyState) => checkersRules.serialize(historyState)),
+  };
 }
 
 afterEach(() => {
@@ -196,4 +214,129 @@ it('uses the same compact tray for a lesson with fewer pieces and supports chang
   expect(screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ })).toHaveLength(6);
   fireEvent.click(screen.getByRole('button', { name: '換一顆玻璃珠' }));
   expect(screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ })).toHaveLength(1);
+});
+
+it('restores and isolates Checkers saves across mode and lesson slots', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  const localFreeState = createCheckersState([
+    { coord: '0,0', player: 'first' }, { coord: '4,-8', player: 'second' },
+  ]);
+  const singleFreeState = createCheckersState([
+    { coord: '1,0', player: 'first' }, { coord: '4,-8', player: 'second' },
+  ]);
+  const lessonState = createCheckersState([
+    { coord: '0,1', player: 'first' }, { coord: '4,-8', player: 'second' },
+  ]);
+  data.savedGames['checkers:local-two-player:free'] = savedGame(localFreeState, 'local-two-player');
+  data.savedGames['checkers:single:free'] = savedGame(singleFreeState, 'single');
+  data.savedGames['checkers:local-two-player:checkers-step'] = savedGame(
+    lessonState, 'local-two-player', 'checkers-step',
+  );
+  saveAppData(storage, data);
+  const before = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}').savedGames;
+
+  const local = render(
+    <GameScreen gameId="checkers" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+  expect(screen.getByLabelText(/0,0.*紅方彩色玻璃珠/)).toBeVisible();
+  local.unmount();
+
+  const single = render(
+    <GameScreen gameId="checkers" mode="single" npcDifficulty="practice" storage={storage} />,
+  );
+  expect(screen.getByLabelText(/1,0.*紅方彩色玻璃珠/)).toBeVisible();
+  single.unmount();
+
+  render(
+    <GameScreen
+      gameId="checkers"
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="checkers-step"
+      storage={storage}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText(/0,1.*紅方彩色玻璃珠/));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+
+  const after = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}').savedGames;
+  expect(after['checkers:local-two-player:free']).toEqual(before['checkers:local-two-player:free']);
+  expect(after['checkers:single:free']).toEqual(before['checkers:single:free']);
+  expect(after['checkers:local-two-player:checkers-step'].state)
+    .not.toEqual(before['checkers:local-two-player:checkers-step'].state);
+});
+
+it('locks every Checkers input while the NPC owns the turn', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['checkers:single:free'] = savedGame(
+    createCheckersState(undefined, 'second'), 'single',
+  );
+  saveAppData(storage, data);
+  render(<GameScreen gameId="checkers" mode="single" npcDifficulty="practice" storage={storage} />);
+
+  expect(screen.getByText('森林夥伴正在想')).toBeVisible();
+  expect(screen.getAllByRole('gridcell').every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getByRole('button', { name: '小兔子提示' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '悔棋' })).toBeDisabled();
+  await act(async () => vi.advanceTimersByTime(250));
+
+  expect(screen.getByText('紅方輪到你')).toBeVisible();
+  expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
+});
+
+it('undoes the child and NPC plies back to the previous red turn', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  const initial = checkersRules.initialState();
+  render(<GameScreen gameId="checkers" mode="single" npcDifficulty="practice" storage={storage} />);
+
+  fireEvent.click(screen.getAllByLabelText(/紅方彩色玻璃珠/)[0]);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(screen.getByText('紅方輪到你')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(checkersRules.deserialize(saved.savedGames['checkers:single:free'].state)).toEqual(initial);
+});
+
+it('blocks local Checkers moves during the handoff window', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  render(
+    <GameScreen gameId="checkers" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+
+  fireEvent.click(screen.getAllByLabelText(/紅方彩色玻璃珠/)[0]);
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(screen.getByText('換你囉')).toBeVisible();
+  expect(screen.getAllByRole('gridcell').every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
+  const writesDuringHandoff = storage.writes;
+  fireEvent.click(screen.getAllByRole('gridcell')[0]);
+  expect(storage.writes).toBe(writesDuringHandoff);
+
+  await act(async () => vi.advanceTimersByTime(2_000));
+  expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
+});
+
+it('uses blue marble coaching copy when blue selects and deselects locally', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['checkers:local-two-player:free'] = savedGame(
+    createCheckersState(undefined, 'second'), 'local-two-player',
+  );
+  saveAppData(storage, data);
+  render(
+    <GameScreen gameId="checkers" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+  const blue = screen.getAllByLabelText(/藍方彩色玻璃珠/)[0];
+
+  fireEvent.click(blue);
+  expect(screen.getByText('藍方玻璃珠可以走到亮起來的水波洞。')).toBeVisible();
+  fireEvent.click(blue);
+  expect(screen.getByText('先選一顆藍色玻璃珠，再跳進亮亮的水波洞。')).toBeVisible();
+  expect(screen.queryByText(/先選一顆紅色玻璃珠/)).not.toBeInTheDocument();
 });

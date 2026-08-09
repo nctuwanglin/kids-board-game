@@ -83,6 +83,14 @@ function savedGameKey(adapter: GameAdapter, mode: GameMode, lessonId?: GameLesso
   return `${adapter.id}:${mode}:${lessonId ?? 'free'}`;
 }
 
+function freeMessageFor(adapter: GameAdapter, player: ReturnType<GameAdapter['rules']['currentPlayer']>): string {
+  return adapter.freeMessageForPlayer?.(player) ?? adapter.freeMessage;
+}
+
+function legalMessageFor(adapter: GameAdapter, player: ReturnType<GameAdapter['rules']['currentPlayer']>): string {
+  return adapter.legalMessageForPlayer?.(player) ?? adapter.legalMessage;
+}
+
 function restoreSession(
   adapter: GameAdapter,
   mode: GameMode,
@@ -164,7 +172,9 @@ export function GameScreen({
     () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
   );
   const [message, setMessage] = useState(
-    lesson ? adapter.lessonVoice[lesson.voiceKey] : adapter.freeMessage,
+    lesson
+      ? adapter.lessonVoice[lesson.voiceKey]
+      : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state)),
   );
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
@@ -239,7 +249,9 @@ export function GameScreen({
       setSession(nextSession);
       setShowLegalMoves(nextSession.selected !== null);
       setShakeMarker(0);
-      setMessage(nextSession.selected ? adapter.legalMessage : adapter.freeMessage);
+      setMessage(nextSession.selected
+        ? legalMessageFor(adapter, currentPlayer)
+        : freeMessageFor(adapter, currentPlayer));
       return;
     }
 
@@ -277,14 +289,14 @@ export function GameScreen({
     setSession(nextSession);
     setShakeMarker(0);
     setShowLegalMoves(true);
-    setMessage(adapter.legalMessage);
+    setMessage(legalMessageFor(adapter, adapter.rules.currentPlayer(nextSession.state)));
     save(nextSession);
   };
 
   const handleHint = () => {
     setShakeMarker(0);
     setShowLegalMoves(true);
-    setMessage(adapter.legalMessage);
+    setMessage(legalMessageFor(adapter, currentPlayer));
     const data = loadAppData(storage).data;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
     data.progress[adapter.id] = { ...progress, hintCount: progress.hintCount + 1 };
@@ -298,7 +310,9 @@ export function GameScreen({
     setPaused(false);
     setShakeMarker(0);
     setShowLegalMoves(!lesson);
-    setMessage(lesson ? adapter.lessonVoice[lesson.voiceKey] : adapter.freeMessage);
+    setMessage(lesson
+      ? adapter.lessonVoice[lesson.voiceKey]
+      : freeMessageFor(adapter, adapter.rules.currentPlayer(nextSession.state)));
     save(nextSession);
   };
 
@@ -329,7 +343,7 @@ export function GameScreen({
               onClick={() => {
                 setShowLegalMoves(true);
                 setShakeMarker(0);
-                setMessage(adapter.legalMessage);
+                setMessage(legalMessageFor(adapter, currentPlayer));
               }}
             >
               <span aria-hidden="true" className={adapter.id === 'reversi' ? 'disc disc-white' : 'lesson-paw'}>

@@ -48,6 +48,8 @@ export interface GameAdapter {
   readonly requiresSelection: boolean;
   readonly freeMessage: string;
   readonly legalMessage: string;
+  readonly freeMessageForPlayer?: (player: Player) => string;
+  readonly legalMessageForPlayer?: (player: Player) => string;
   readonly illegalMessage: string;
   readonly lessonControlLabel: string;
   readonly lessonControlGlyph: string;
@@ -307,6 +309,12 @@ const checkersAdapter: GameAdapter = {
   requiresSelection: true,
   freeMessage: '先選一顆紅色玻璃珠，再跳進亮亮的水波洞。',
   legalMessage: '亮起來的水波洞都能到達，可以一步走，也可以連續跳。',
+  freeMessageForPlayer: (player) => (
+    `先選一顆${player === 'first' ? '紅色' : '藍色'}玻璃珠，再跳進亮亮的水波洞。`
+  ),
+  legalMessageForPlayer: (player) => (
+    `${player === 'first' ? '紅方' : '藍方'}玻璃珠可以走到亮起來的水波洞。`
+  ),
   illegalMessage: '這個水波洞還到不了，換一顆玻璃珠試試看。',
   lessonControlLabel: '看看可以到的水波洞',
   lessonControlGlyph: '🐸',

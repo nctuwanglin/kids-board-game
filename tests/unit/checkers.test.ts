@@ -81,6 +81,37 @@ describe('Chinese checkers rules', () => {
     ]));
   });
 
+  it('returns each recursively reachable multi-hop destination only once', () => {
+    const state = createCheckersState([
+      first('0,0'), second('1,0'), second('3,0'), second('4,1'),
+      second('2,1'), second('1,2'), second('0,1'),
+    ]);
+    const destinations = checkersRules.legalMoves(state)
+      .filter(({ from }) => from === '0,0')
+      .map(({ to }) => to);
+
+    expect(destinations).toEqual(expect.arrayContaining(['2,0', '4,0', '4,2', '2,2', '0,2']));
+    expect(new Set(destinations).size).toBe(destinations.length);
+  });
+
+  it('vacates the origin after a reachable multi-hop so the next player can enter it', () => {
+    const state = createCheckersState([
+      first('0,0'), second('1,0'), second('3,0'), second('4,1'), second('0,1'),
+    ]);
+    const destination = checkersRules.legalMoves(state).find(({ from, to }) => (
+      from === '0,0' && to === '4,2'
+    ));
+
+    expect(destination).toBeDefined();
+    const after = checkersRules.applyMove(state, destination!);
+    expect(after.pieces.some(({ coord }) => coord === '0,0')).toBe(false);
+    expect(after.pieces).toContainEqual(first('4,2'));
+    expect(after.pieces).toEqual(expect.arrayContaining([
+      second('1,0'), second('3,0'), second('4,1'), second('0,1'),
+    ]));
+    expect(hasMove(after, '0,1', '0,0')).toBe(true);
+  });
+
   it('never lands on an occupied hole or captures a jumped piece', () => {
     const blocked = createCheckersState([first('0,0'), second('1,0'), second('2,0')]);
     expect(hasMove(blocked, '0,0', '2,0')).toBe(false);
@@ -118,6 +149,18 @@ describe('Chinese checkers rules', () => {
     expect(checkersRules.result(won)).toEqual({ status: 'win', winner: 'first' });
     expect(checkersRules.result(nineInTarget)).toEqual({ status: 'playing' });
     expect(checkersRules.result(sixPieceLessonTarget)).toEqual({ status: 'playing' });
+    expect(checkersRules.legalMoves(won)).toEqual([]);
+  });
+
+  it('awards second-player victory only after all ten blue pieces reach the red target camp', () => {
+    const won = createCheckersState(BOTTOM_CAMP.map(second), 'first');
+    const partial = createCheckersState([
+      ...BOTTOM_CAMP.slice(0, 9).map(second),
+      second('0,0'),
+    ], 'second');
+
+    expect(checkersRules.result(won)).toEqual({ status: 'win', winner: 'second' });
+    expect(checkersRules.result(partial)).toEqual({ status: 'playing' });
     expect(checkersRules.legalMoves(won)).toEqual([]);
   });
 
