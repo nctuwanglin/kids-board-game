@@ -113,7 +113,7 @@ export function findNpcMove<S, M>(
       const scores: ScoredMove<M>[] = [];
       for (const move of legalMoves) {
         ensureWithinDeadline();
-        scores.push({
+        const scoredMove = {
           move,
           score: minimax(
             rules.applyMove(state, move),
@@ -122,7 +122,13 @@ export function findNpcMove<S, M>(
             Number.POSITIVE_INFINITY,
             1,
           ),
-        });
+        };
+        scores.push(scoredMove);
+
+        const currentBest = scores.reduce((best, candidate) => (
+          candidate.score > best.score ? candidate : best
+        ));
+        savedMove = currentBest.move;
       }
 
       const bestScore = Math.max(...scores.map(({ score }) => score));
@@ -133,8 +139,9 @@ export function findNpcMove<S, M>(
         : 0;
       savedMove = candidates[selectedIndex].move;
     }
-  } catch {
-    // A completed shallower result, or the first legal move, is always a safe fallback.
+  } catch (error) {
+    if (!(error instanceof SearchDeadlineReached)) throw error;
+    // Keep the best root candidate completed in the interrupted depth.
   }
 
   return savedMove;

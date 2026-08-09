@@ -118,6 +118,15 @@ describe('reversi rules', () => {
     expect(restored).not.toBe(state);
     expect(restored.board).not.toBe(state.board);
   });
+
+  it.each([
+    ['unsupported dimensions', { board: ['..', '..'], turn: 'first' }],
+    ['unequal row lengths', { board: ['....', '...', '....', '....'], turn: 'first' }],
+    ['unknown board cells', { board: ['....', '.X..', '....', '....'], turn: 'first' }],
+    ['invalid current player', { board: ['....', '.WB.', '.BW.', '....'], turn: 'third' }],
+  ])('rejects malformed serialized state: %s', (_label, value) => {
+    expect(() => reversiRules.deserialize(value)).toThrow('Invalid Reversi');
+  });
 });
 
 describe('reversi lessons', () => {
