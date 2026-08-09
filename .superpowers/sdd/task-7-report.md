@@ -162,3 +162,59 @@ Output: no whitespace errors.
 - `tests/unit/checkers.test.ts` — uniqueness, origin-vacancy, and second-player victory regressions.
 - `tests/components/CheckersGameScreen.test.tsx` — restore/isolation, lock, undo, handoff, and blue coaching regressions.
 - `src/features/play/gameAdapters.ts` and `GameScreen.tsx` — current-player-aware Checkers coaching with backward-compatible adapter defaults.
+
+---
+
+## Review remediation round 2 — compact tray overlap measurement
+
+Remediation commit: `test: measure compact checkers target overlap` (this fix-round commit).
+
+### Finding addressed
+
+- Extracted one real-browser `expectNoPositiveAreaOverlap()` geometry assertion that compares every pair of target bounding rectangles and fails whenever both horizontal and vertical intersections have positive size.
+- The 623×900 compact case now applies the assertion separately to all ten current-player piece tray buttons, then selects a piece and applies it again to every revealed destination tray button.
+- The existing 624×900, 768×1024, and 1024×768 direct-hole cases reuse the same stricter positive-area helper.
+- Both compact assertions were mutation-checked independently. The actual layout did not overlap, so no production CSS change was necessary.
+
+### TDD evidence
+
+1. Piece tray mutation RED — focused 623px Playwright case with a temporary test-only `translateX(-48px)` mutation on piece buttons.
+   - `1 failed`; expected failure: `piece tray buttons 1 and 2 overlap`.
+2. Destination tray mutation RED — focused 623px Playwright case with the mutation moved to destination buttons.
+   - `1 failed`; expected failure: `destination tray buttons 1 and 2 overlap`.
+3. GREEN — both temporary mutations removed; focused responsive Playwright spec.
+   - All four real-browser cases passed: `4 passed (8.7s)`.
+
+### Fresh final verification
+
+Command:
+
+```bash
+npm run test:e2e -- tests/e2e/checkers-responsive.spec.ts
+```
+
+Output: `4 passed (8.7s)`.
+
+Command:
+
+```bash
+npm test -- --run
+```
+
+Output: `Test Files 10 passed (10)`, `Tests 149 passed (149)`.
+
+Command:
+
+```bash
+npm run build
+```
+
+Output: TypeScript passed; Vite transformed 35 modules and built successfully in 94ms. Assets: CSS 19.24kB (gzip 4.67kB), JS 240.59kB (gzip 75.77kB).
+
+Command:
+
+```bash
+git diff --check
+```
+
+Output: no whitespace errors.

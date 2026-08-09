@@ -26,6 +26,25 @@ async function expectTargetsAtLeast48(targets: Locator): Promise<void> {
   }
 }
 
+async function expectNoPositiveAreaOverlap(targets: Locator, targetName: string): Promise<void> {
+  const rectangles = await targets.evaluateAll((elements) => elements.map((element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+  }));
+  for (let first = 0; first < rectangles.length; first += 1) {
+    for (let second = first + 1; second < rectangles.length; second += 1) {
+      const horizontalOverlap = Math.min(rectangles[first].right, rectangles[second].right)
+        - Math.max(rectangles[first].left, rectangles[second].left);
+      const verticalOverlap = Math.min(rectangles[first].bottom, rectangles[second].bottom)
+        - Math.max(rectangles[first].top, rectangles[second].top);
+      expect(
+        horizontalOverlap > 0 && verticalOverlap > 0,
+        `${targetName} ${first + 1} and ${second + 1} overlap`,
+      ).toBe(false);
+    }
+  }
+}
+
 test('623px phone portrait uses non-overlapping compact 48px controls without overflow', async ({ page }) => {
   await page.setViewportSize({ width: 623, height: 900 });
   await openFullLocalCheckers(page);
@@ -38,10 +57,12 @@ test('623px phone portrait uses non-overlapping compact 48px controls without ov
   const pieces = page.getByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
   await expect(pieces).toHaveCount(10);
   await expectTargetsAtLeast48(pieces);
+  await expectNoPositiveAreaOverlap(pieces, 'piece tray buttons');
   await pieces.first().click();
 
   const destinations = page.getByRole('button', { name: /移動到第 \d+ 個水波洞/ });
   await expectTargetsAtLeast48(destinations);
+  await expectNoPositiveAreaOverlap(destinations, 'destination tray buttons');
   await expectNoHorizontalOverflow(page);
 });
 
@@ -60,22 +81,7 @@ for (const viewport of [
     await expect(holes).toHaveCount(121);
     await expectTargetsAtLeast48(holes);
 
-    const rectangles = await holes.evaluateAll((elements) => elements.map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-    }));
-    for (let first = 0; first < rectangles.length; first += 1) {
-      for (let second = first + 1; second < rectangles.length; second += 1) {
-        const horizontalOverlap = Math.min(rectangles[first].right, rectangles[second].right)
-          - Math.max(rectangles[first].left, rectangles[second].left);
-        const verticalOverlap = Math.min(rectangles[first].bottom, rectangles[second].bottom)
-          - Math.max(rectangles[first].top, rectangles[second].top);
-        expect(
-          horizontalOverlap > 0.5 && verticalOverlap > 0.5,
-          `holes ${first + 1} and ${second + 1} overlap`,
-        ).toBe(false);
-      }
-    }
+    await expectNoPositiveAreaOverlap(holes, 'direct holes');
     await expectNoHorizontalOverflow(page);
   });
 }
