@@ -379,7 +379,7 @@ const reversiAdapter: GameAdapter = {
   lessonControlLabel: '拿起白棋找位置',
   lessonControlGlyph: '○',
   lessonVoice: {
-    'lesson.reversi.pieces': '看看棋盤上的黑棋和白棋。',
+    'lesson.reversi.pieces': '找到珊瑚色亮格，走一步把白棋翻成黑棋。',
     'lesson.reversi.moves-4': '拿起一顆白棋，找找看哪裡能把它夾住。',
     'lesson.reversi.mini-6': '找一條長長的線，一次翻過三顆棋。',
     'lesson.reversi.full-8': '輪流夾住棋子，讓棋盤長滿你的顏色。',

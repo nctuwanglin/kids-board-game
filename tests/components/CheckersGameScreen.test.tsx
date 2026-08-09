@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { App } from '../../src/app/App';
 import { createDefaultAppData } from '../../src/core/storage/schema';
-import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
+import { loadAppData, saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { LESSONS, type CheckersLessonId } from '../../src/features/lessons/catalog';
 import { GameScreen } from '../../src/features/play/GameScreen';
 import { CHECKERS_COORDS, TOP_CAMP } from '../../src/games/checkers/geometry';
@@ -147,6 +147,9 @@ it('ends direct play only after the tenth red marble reaches the blue target cam
       { coord: '4,-4', player: 'first' },
     ])),
     history: [],
+    sessionId: 'checkers-terminal-session',
+    difficulty: 'expert',
+    hintCount: 3,
   };
   saveAppData(storage, data);
   render(
@@ -158,6 +161,15 @@ it('ends direct play only after the tenth red marble reaches the blue target cam
 
   expect(screen.getByRole('status', { name: '棋局結束' })).toHaveTextContent('紅方獲勝');
   expect(screen.getAllByRole('gridcell').every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
+  expect(loadAppData(storage).data.gameSummaries[0]).toMatchObject({
+    id: 'game-summary:checkers-terminal-session',
+    gameId: 'checkers',
+    mode: 'local-two-player',
+    activity: { type: 'free' },
+    result: 'win',
+    hints: 3,
+    difficulty: 'expert',
+  });
 });
 
 it('exposes 48px direct star holes without overlapping grid targets at 624px and above', () => {

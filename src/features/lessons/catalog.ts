@@ -185,11 +185,17 @@ const reversiLessons: readonly ReversiLesson[] = [
     id: 'reversi-pieces',
     boardSize: 4,
     initialState: piecesInitialState,
-    goal: '認識黑棋和白棋',
+    goal: '走一步，把白棋翻成黑棋',
     voiceKey: 'lesson.reversi.pieces',
-    successPredicate: (state) => {
-      const counts = countReversiDiscs(state);
-      return counts.first > 0 && counts.second > 0;
+    successPredicate: () => false,
+    successMovePredicate: (beforeState, move, afterState) => {
+      if (!reversiRules.legalMoves(beforeState).some((legalMove) => (
+        reversiRules.isSameMove(legalMove, move)
+      ))) return false;
+      const expected = reversiRules.applyMove(beforeState, move);
+      return expected.turn === afterState.turn
+        && expected.board.length === afterState.board.length
+        && expected.board.every((row, index) => row === afterState.board[index]);
     },
     nextLessonId: 'reversi-moves-4',
   },

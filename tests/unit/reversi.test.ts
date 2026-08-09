@@ -146,6 +146,30 @@ describe('reversi lessons', () => {
     ]);
   });
 
+  it('completes the first lesson only after one exact legal move event', () => {
+    const piecesLesson = LESSONS.reversi[0];
+    const legalMove = reversiRules.legalMoves(piecesLesson.initialState)[0];
+    const afterLegalMove = reversiRules.applyMove(piecesLesson.initialState, legalMove);
+
+    expect(piecesLesson.successPredicate(piecesLesson.initialState)).toBe(false);
+    expect(piecesLesson.successMovePredicate).toEqual(expect.any(Function));
+    expect(piecesLesson.successMovePredicate?.(
+      piecesLesson.initialState,
+      legalMove,
+      afterLegalMove,
+    )).toBe(true);
+    expect(piecesLesson.successMovePredicate?.(
+      piecesLesson.initialState,
+      { row: 0, col: 0 },
+      afterLegalMove,
+    )).toBe(false);
+    expect(piecesLesson.successMovePredicate?.(
+      piecesLesson.initialState,
+      legalMove,
+      piecesLesson.initialState,
+    )).toBe(false);
+  });
+
   it('recognizes one 4×4 bracket and a three-disc 6×6 flip', () => {
     const movesLesson = LESSONS.reversi[1];
     const afterBracket = reversiRules.applyMove(

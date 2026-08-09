@@ -102,6 +102,23 @@ it('starts the first 4×4 lesson through the production App flow', async () => {
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
 });
 
+it('does not complete or unlock the first Reversi lesson when the child exits without moving', async () => {
+  const storage = new MemoryStorage();
+  const user = userEvent.setup();
+  render(<App storage={storage} />);
+
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  await user.click(screen.getByRole('button', { name: /黑白棋子認識站/ }));
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons ?? []).toEqual([]);
+
+  await user.click(screen.getByRole('button', { name: /回森林地圖/ }));
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons ?? []).toEqual([]);
+  await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  expect(screen.getByRole('button', { name: /4×4 移動小教室/ })).toBeDisabled();
+});
+
 it('reinitializes the production GameScreen when switching from free play to lesson', async () => {
   vi.useFakeTimers();
   const storage = new MemoryStorage();
@@ -185,7 +202,7 @@ it('disables locked lessons, keeps free play open, and shows the next pictorial 
   expect(screen.getByText('先完成「城堡棋子認識站」，下一堂課就會亮起來。')).toBeVisible();
 });
 
-it('updates the next unlocked lesson immediately after lesson success without a terminal summary', async () => {
+it('completes the first Reversi lesson exactly once after a legal move and keeps it unlocked on exit', async () => {
   const storage = new MemoryStorage();
   const user = userEvent.setup();
   render(<App storage={storage} />);
@@ -194,12 +211,14 @@ it('updates the next unlocked lesson immediately after lesson success without a 
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
   await user.click(screen.getByRole('button', { name: /黑白棋子認識站/ }));
   await user.click(screen.getByRole('button', { name: /白棋/ }));
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons ?? []).toEqual([]);
   await user.click(screen.getAllByLabelText('可以走到這裡')[0]);
 
   expect(loadAppData(storage).data.progress.reversi?.completedLessons).toEqual(['reversi-pieces']);
   expect(loadAppData(storage).data.gameSummaries).toEqual([]);
 
   await user.click(screen.getByRole('button', { name: /回森林地圖/ }));
+  expect(loadAppData(storage).data.progress.reversi?.completedLessons).toEqual(['reversi-pieces']);
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
 
@@ -293,6 +312,50 @@ it('persists one complete summary for a terminal session and never appends it ag
   );
   await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(3));
   expect(loadAppData(storage).data.gameSummaries[2]?.completedAt).toBe(300);
+
+  fireEvent.click(screen.getByRole('button', { name: '再玩一次' }));
+  const replay = loadAppData(storage).data.savedGames['reversi:single:free'] as Record<string, unknown>;
+  expect(replay.sessionId).not.toBe('terminal-session');
+  expect(loadAppData(storage).data.gameSummaries).toHaveLength(3);
+});
+
+it('persists a terminal draw and the session hint snapshot through the real Reversi rules', async () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['reversi:local-two-player:free'] = {
+    mode: 'local-two-player',
+    lessonId: null,
+    state: reversiRules.serialize(reversiStateFromRows([
+      'BWBWBWBW', 'WBWBWBWB', 'BWBWBWBW', 'WBWBWBWB',
+      'BWBWBWBW', 'WBWBWBWB', 'BWBWBWBW', 'WBWBWBWB',
+    ], 'first')),
+    history: [],
+    sessionId: 'draw-session',
+    difficulty: 'thinking',
+    hintCount: 4,
+  };
+  saveAppData(storage, data);
+
+  render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="expert"
+      now={() => 400}
+      storage={storage}
+    />,
+  );
+
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
+  expect(loadAppData(storage).data.gameSummaries[0]).toEqual({
+    id: 'game-summary:draw-session',
+    gameId: 'reversi',
+    mode: 'local-two-player',
+    activity: { type: 'free' },
+    result: 'draw',
+    hints: 4,
+    difficulty: 'thinking',
+    completedAt: 400,
+  });
 });
 
 it('keeps the saved opening difficulty for an in-progress reloaded session', () => {
@@ -637,7 +700,7 @@ it('changes the shake animation marker on every illegal attempt without changing
   expect(discCounts()).toEqual(initial);
 });
 
-it('undoes only the latest child move when Reversi passes back to the child', () => {
+it('locks terminal Reversi undo at the button and handler while keeping one immutable summary', async () => {
   const storage = new MemoryStorage();
   seedSavedGame(storage, 'reversi:single:reversi-moves-4', reversiStateFromRows([
     'BBBB',
@@ -645,7 +708,7 @@ it('undoes only the latest child move when Reversi passes back to the child', ()
     'BBWW',
     'BW..',
   ], 'first'), 'single', 'reversi-moves-4');
-  render(
+  const first = render(
     <GameScreen
       mode="single"
       npcDifficulty="practice"
@@ -661,12 +724,44 @@ it('undoes only the latest child move when Reversi passes back to the child', ()
   fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
   expect(discCounts().black + discCounts().white).toBe(16);
 
-  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
-  expect(discCounts().black + discCounts().white).toBe(15);
-  expect(screen.getByText('黑棋輪到你')).toBeVisible();
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
+  expect(loadAppData(storage).data.gameSummaries[0]).toMatchObject({
+    gameId: 'reversi',
+    mode: 'single',
+    activity: { type: 'lesson', lessonId: 'reversi-moves-4' },
+    result: 'win',
+    hints: 0,
+    difficulty: 'practice',
+  });
+  const terminalSave = loadAppData(storage).data.savedGames[
+    'reversi:single:reversi-moves-4'
+  ];
+  const undo = screen.getByRole('button', { name: '悔棋' });
+  expect(undo).toBeDisabled();
+  fireEvent.click(undo);
+  (undo as HTMLButtonElement).disabled = false;
+  fireEvent.click(undo);
+
+  expect(discCounts().black + discCounts().white).toBe(16);
+  expect(screen.getByRole('status', { name: '棋局結束' })).toBeVisible();
+  expect(loadAppData(storage).data.savedGames['reversi:single:reversi-moves-4'])
+    .toEqual(terminalSave);
+  expect(loadAppData(storage).data.gameSummaries).toHaveLength(1);
+
+  first.unmount();
+  render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={storage}
+    />,
+  );
+  await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
+  expect(screen.getByRole('button', { name: '悔棋' })).toBeDisabled();
 });
 
-it('undoes the child move and both NPC moves after an NPC-retained pass', async () => {
+it('locks undo after retained NPC turns reach a terminal human loss', async () => {
   vi.useFakeTimers();
   const storage = new MemoryStorage();
   seedSavedGame(
@@ -694,8 +789,19 @@ it('undoes the child move and both NPC moves after an NPC-retained pass', async 
   await act(async () => vi.advanceTimersByTime(250));
   await act(async () => vi.advanceTimersByTime(250));
   expect(discCounts().black + discCounts().white).toBe(16);
-  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
-  expect(discCounts()).toEqual({ black: 2, white: 2 });
+  const undo = screen.getByRole('button', { name: '悔棋' });
+  expect(undo).toBeDisabled();
+  fireEvent.click(undo);
+  expect(discCounts()).toEqual({ black: 0, white: 16 });
+  expect(loadAppData(storage).data.gameSummaries).toHaveLength(1);
+  expect(loadAppData(storage).data.gameSummaries[0]).toMatchObject({
+    gameId: 'reversi',
+    mode: 'single',
+    activity: { type: 'lesson', lessonId: 'reversi-moves-4' },
+    result: 'loss',
+    hints: 0,
+    difficulty: 'practice',
+  });
 });
 
 it('locks the lesson token during NPC ownership, pause and local handoff', () => {

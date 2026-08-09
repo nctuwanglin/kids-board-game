@@ -500,6 +500,7 @@ export function GameScreen({
   };
 
   const handleUndo = () => {
+    if (session.result.status !== 'playing') return;
     const nextSession = undoTurn(session);
     setSession(nextSession);
     setShakeMarker(0);
@@ -642,8 +643,9 @@ export function GameScreen({
         </button>
         <button
           aria-label="悔棋"
+          aria-disabled={npcOwnsTurn || gameFinished}
           type="button"
-          disabled={npcOwnsTurn || (gameFinished && adapter.id !== 'reversi')}
+          disabled={npcOwnsTurn || gameFinished}
           onClick={handleUndo}
         >
           <span role="img" aria-label="悔棋腳印">↶</span><span>悔棋</span>

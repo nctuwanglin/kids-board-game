@@ -63,3 +63,53 @@ The first full Vitest run exposed 17 route-test failures. Every failure attempte
 
 - No rewards or parent-area UI was added; those remain for Tasks 11 and 12.
 - Existing clear confirmation, storage-unavailable memory behavior, game save isolation, and all five rules/NPC/session behaviors remain covered.
+
+## Review Fix Round 1
+
+### Findings and root causes
+
+- Reversi alone exempted terminal sessions from the undo button's disabled condition, while `handleUndo` had no terminal guard. A completed summary could therefore remain stored while the visible session returned to `playing`.
+- `reversi-pieces` treated the presence of both colors as success. Its initial board already satisfied that state predicate, so exiting without moving completed the lesson.
+
+### RED 3
+
+Command:
+
+```text
+npm test -- --run tests/unit/reversi.test.ts tests/components/GameScreen.test.tsx
+```
+
+Observed 3 intended failures with 48 existing tests passing:
+
+- The first lesson's initial state returned `true` for success.
+- Exiting that lesson without a move persisted `reversi-pieces` as completed.
+- The terminal Reversi undo control remained enabled.
+
+### GREEN 3
+
+- Every terminal game now disables undo natively and exposes `aria-disabled`; the handler independently rejects terminal calls. The regression removes the DOM `disabled` property before firing a click to prove the handler cannot be bypassed.
+- A terminal Reversi session remains terminal, its saved state is unchanged, and reload keeps its summary exactly once.
+- Playing-state local undo and single-player two-ply undo remain covered and passing.
+- `reversi-pieces` now succeeds only for a real move event: the move must occur in the before-state legal move list and the after-state must exactly equal `applyMove(before, move)`. Its goal, coach voice, and activity detail now ask the child to make that move.
+- Entering and exiting without moving neither completes the lesson nor unlocks lesson two. One legal move completes it immediately and idempotently; exit preserves completion and unlocks lesson two.
+- Focused Reversi unit/component tests: **2 files, 51 tests passed**.
+
+### Summary integration coverage
+
+Targeted production tests now cover:
+
+- a first-player human win and a second-player/NPC win mapped to human loss;
+- a rules-derived draw;
+- the terminal hint-count and opening-difficulty snapshots;
+- a new session id on replay without adding another summary;
+- terminal summary persistence through an actual legal winning Checkers move;
+- stable summary identity and exactly-once persistence after reload.
+
+The focused Reversi and Checkers set passed: **3 files, 68 tests passed**.
+
+### Review-fix verification
+
+- Full Vitest: **16 files, 268 tests passed**.
+- Production build: **passed** (`tsc -b && vite build`, 44 modules transformed).
+- `git diff --check`: **passed**.
+- The latest Playwright assertions were not changed. No new browser run was attempted because the environment had already rejected the required local-server approval due to its external usage quota. The earlier evidence boundary above remains unchanged; this report does not claim a fresh E2E pass.

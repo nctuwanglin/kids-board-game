@@ -49,7 +49,7 @@ interface ActivityChoice {
 
 const REVERSI_ACTIVITIES: readonly ActivityChoice[] = [
   {
-    id: 'reversi-pieces', title: '黑白棋子認識站', detail: '找到黑棋和白棋，再試著走一步',
+    id: 'reversi-pieces', title: '黑白棋子認識站', detail: '看清黑白棋，走一步把棋子翻面',
     pictogram: '● ○', cueLabel: '黑白棋子圖',
   },
   {
