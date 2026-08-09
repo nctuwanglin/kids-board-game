@@ -33,3 +33,28 @@
 
 - 沒有加入 random、rarity、currency、daily timestamp、彩帶、排行榜或失去獎勵機制。
 - 沒有實作或修改 Task 12 家長專區。
+
+## Fix round 1/5：reviewer findings
+
+### Legacy entitlement reconciliation
+
+- 新增 pure、immutable、referentially idempotent 的 `reconcileRewards(data)`。
+- 只從 `getCompletedLessons` 產生的 canonical contiguous lesson prefix、各王國四課完成狀態與已驗證的 game summaries 推導舊 entitlement；沒有歷史證據時不猜 first-independent-move。
+- 保留既有 unlocked 順序與 placements reference，缺少的 entitlement 依固定 reward catalog order append。
+- `loadAppData` 回傳 reconciled view 與 guarded-save marker，本身維持 read-only；App 與直接掛載的 GameScreen 透過 ref-guarded effect 只保存一次，避免 render write 與 StrictMode effect replay 重複寫入。
+- GameScreen 所有 normal persistence 入口會先 reconcile；補帳不加入 live `newRewardIds`，因此不顯示或重播貼紙 feedback。真正首次發生的 terminal/lesson/move 事件仍顯示既有可略過 feedback。
+- 新測試覆蓋單課、四課與 kingdom、summary-only 且無 terminal save、mixed order/placements、canonical damaged progress、App/Treehouse 首載、GameScreen direct mount、reload silent/no duplicate。
+
+### Truthful target-size contracts
+
+- `.treehouse-entry`、`.treehouse-zone`、`.sticker-button`、`.collect-button` 與 `.reward-feedback button` 都有 selector-specific `min-width`/`min-height` 48px CSS contract。
+- CSS component tests 解析精確 selector block，不再只信任 `data-target-size`。
+- Mobile sticker grid 改用 `repeat(auto-fit, minmax(min(56px, 100%), 1fr))`，並驗證 screen horizontal clipping、collection `min-width: 0` 與 zone overflow containment。
+
+### Fix round 驗證
+
+- Focused rewards/storage/App/Treehouse/ForestMap/GameScreen：`5/5` files、`77/77` tests passed。
+- Full Vitest：`18/18` files、`296/296` tests passed。
+- Production build：`tsc -b && vite build` exit 0。
+- `git diff --check`：exit 0。
+- Playwright 仍受既有 quota 限制，本輪未申請、未執行，也未宣稱通過。

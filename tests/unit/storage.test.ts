@@ -190,6 +190,21 @@ describe('local app data storage', () => {
     expect(result.data.progress.chess?.hintCount).toBe(2);
   });
 
+  it('returns deterministic legacy reward reconciliation without writing during the read', () => {
+    const legacy = makeAppData();
+    legacy.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 0 };
+    legacy.gameSummaries = [];
+    legacy.rewards = { unlocked: [], placements: {} };
+    const raw = JSON.stringify(legacy);
+    const storage = new MemoryStorage(raw);
+
+    const result = loadAppData(storage);
+
+    expect(result.reconciled).toBe(true);
+    expect(result.data.rewards.unlocked).toEqual(['panda-leaf']);
+    expect(storage.raw()).toBe(raw);
+  });
+
   it('salvages only valid summaries and adaptive levels from damaged V1 data', () => {
     const source = makeAppData() as unknown as Record<string, unknown>;
     source.autoDifficulty = {

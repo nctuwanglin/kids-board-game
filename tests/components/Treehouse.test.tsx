@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 // @ts-expect-error Vitest provides Node APIs while the application tsconfig omits Node globals.
@@ -13,9 +13,13 @@ const appCss = readFileSync('src/app/app.css', 'utf8');
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
+  setCalls = 0;
 
   getItem(key: string): string | null { return this.values.get(key) ?? null; }
-  setItem(key: string, value: string): void { this.values.set(key, value); }
+  setItem(key: string, value: string): void {
+    this.setCalls += 1;
+    this.values.set(key, value);
+  }
   removeItem(key: string): void { this.values.delete(key); }
 }
 
@@ -42,6 +46,18 @@ function setZoneRect(zone: HTMLElement) {
     y: 25,
     toJSON: () => ({}),
   });
+}
+
+function cssBlock(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return appCss.match(new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+}
+
+function expectDirect48pxContract(selector: string) {
+  const declarations = cssBlock(selector);
+  expect(declarations, `${selector} must have its own CSS rule`).not.toBe('');
+  expect(declarations).toMatch(/min-width:\s*(?:48px|var\(--touch-min\))/);
+  expect(declarations).toMatch(/min-height:\s*(?:48px|var\(--touch-min\)|max\(var\(--touch-min\),)/);
 }
 
 it('shows the rabbit treehouse and a calm empty collection without clickable locked stickers', () => {
@@ -127,6 +143,40 @@ it('persists a responsive normalized placement through the production route and 
   });
 });
 
+it('silently reconciles legacy progress and summaries once before opening the production Treehouse', async () => {
+  const storage = new MemoryStorage();
+  const legacy = createDefaultAppData();
+  legacy.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 0 };
+  legacy.gameSummaries = [{
+    id: 'legacy-finished-game',
+    gameId: 'reversi',
+    mode: 'local-two-player',
+    activity: { type: 'free' },
+    result: 'draw',
+    hints: 0,
+    difficulty: 'thinking',
+    completedAt: 10,
+  }];
+  legacy.savedGames = {};
+  saveAppData(storage, legacy);
+  const user = userEvent.setup();
+  const first = render(<App storage={storage} />);
+
+  await waitFor(() => expect(storage.setCalls).toBe(2));
+  await user.click(screen.getByRole('button', { name: /我的樹屋/ }));
+  expect(screen.getByRole('button', { name: '熊貓竹葉，完成黑白棋子認識站' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '耐心橡果，第一次耐心完成棋局' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual(['panda-leaf', 'patient-acorn']);
+
+  first.unmount();
+  render(<App storage={storage} />);
+  await user.click(screen.getByRole('button', { name: /我的樹屋/ }));
+  expect(storage.setCalls).toBe(2);
+  expect(screen.getByText('已收集 2／27 張')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
+});
+
 it('exposes the treehouse geometry, target-size and overflow CSS contract', () => {
   render(<Harness initial={unlockedData('panda-leaf')} />);
 
@@ -136,4 +186,25 @@ it('exposes the treehouse geometry, target-size and overflow CSS contract', () =
   expect(appCss).toMatch(/\.treehouse-screen[\s\S]*?overflow-x: hidden/);
   expect(appCss).toMatch(/\.treehouse-zone[\s\S]*?overflow: hidden/);
   expect(appCss).toMatch(/\.placed-sticker[\s\S]*?var\(--sticker-x\)[\s\S]*?var\(--sticker-y\)/);
+});
+
+it('backs every Treehouse interactive target with selector-specific 48px CSS', () => {
+  for (const selector of [
+    '.treehouse-entry',
+    '.treehouse-zone',
+    '.sticker-button',
+    '.collect-button',
+    '.reward-feedback button',
+  ]) {
+    expectDirect48pxContract(selector);
+  }
+});
+
+it('uses a fluid mobile sticker grid and keeps every Treehouse layer inside the viewport', () => {
+  expect(cssBlock('.treehouse-screen')).toMatch(/overflow-x:\s*hidden/);
+  expect(cssBlock('.sticker-collection')).toMatch(/min-width:\s*0/);
+  expect(cssBlock('.sticker-grid')).toMatch(
+    /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(56px,\s*100%\),\s*1fr\)\)/,
+  );
+  expect(cssBlock('.treehouse-zone')).toMatch(/overflow:\s*hidden/);
 });

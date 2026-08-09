@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameId, GameMode } from '../core/game/types';
 import type { NpcDifficulty } from '../core/npc/search';
 import {
@@ -30,7 +30,15 @@ type Screen =
 export function App({ storage }: { storage?: StorageAdapter } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
   const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
-  const [appData, setAppData] = useState(() => loadAppData(appStorage).data);
+  const [initialLoad] = useState(() => loadAppData(appStorage));
+  const [appData, setAppData] = useState(initialLoad.data);
+  const savedInitialReconciliation = useRef(false);
+
+  useEffect(() => {
+    if (!initialLoad.reconciled || savedInitialReconciliation.current) return;
+    savedInitialReconciliation.current = true;
+    saveAppData(appStorage, initialLoad.data);
+  }, [appStorage, initialLoad]);
 
   if (screen.page === 'map') {
     return (

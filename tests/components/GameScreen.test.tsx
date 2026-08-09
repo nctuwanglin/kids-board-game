@@ -18,12 +18,14 @@ const appCss = readFileSync('src/app/app.css', 'utf8');
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
+  setCalls = 0;
 
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
   }
 
   setItem(key: string, value: string): void {
+    this.setCalls += 1;
     this.values.set(key, value);
   }
 
@@ -257,6 +259,27 @@ it('awards the first free independent move but never counts an automatic NPC mov
   expect(screen.getByText(/新貼紙來了：小兔子第一步/)).toBeVisible();
 });
 
+it('silently persists legacy reconciliation once when GameScreen is mounted directly', async () => {
+  const storage = new MemoryStorage();
+  const legacy = createDefaultAppData();
+  legacy.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 0 };
+  saveAppData(storage, legacy);
+
+  const first = render(
+    <GameScreen mode="local-two-player" npcDifficulty="practice" storage={storage} />,
+  );
+
+  await waitFor(() => expect(storage.setCalls).toBe(2));
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual(['panda-leaf']);
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
+
+  first.unmount();
+  render(<GameScreen mode="local-two-player" npcDifficulty="practice" storage={storage} />);
+  expect(storage.setCalls).toBe(2);
+  expect(loadAppData(storage).data.rewards.unlocked).toEqual(['panda-leaf']);
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
+});
+
 it('starts a movement lesson, highlights legal cells, saves and undoes', async () => {
   const storage = new MemoryStorage();
   const progress = createDefaultAppData();
@@ -333,7 +356,7 @@ it('persists one complete summary for a terminal session and never appends it ag
   expect(saved.gameSummaries[2]?.id).toContain('terminal-session');
   expect(saved.autoDifficulty.reversi?.level).toBe('expert');
   expect(saved.rewards.unlocked).toEqual(['patient-acorn']);
-  expect(screen.getByText(/新貼紙來了：耐心橡果/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
 
   first.unmount();
   render(
@@ -389,6 +412,7 @@ it('awards the fourth lesson, kingdom milestone and first terminal once across r
     'reversi-pieces', 'reversi-moves-4', 'reversi-mini-6', 'reversi-full-8',
   ]);
   expect(loadAppData(storage).data.rewards.unlocked).toEqual([
+    'panda-leaf', 'bamboo-flip', 'moon-disc',
     'black-white-grove', 'panda-bamboo', 'patient-acorn',
   ]);
   const feedback = screen.getByText(/新貼紙來了：黑白樹林、熊貓竹林、耐心橡果/);
@@ -405,6 +429,7 @@ it('awards the fourth lesson, kingdom milestone and first terminal once across r
   );
   await waitFor(() => expect(loadAppData(storage).data.gameSummaries).toHaveLength(1));
   expect(loadAppData(storage).data.rewards.unlocked).toEqual([
+    'panda-leaf', 'bamboo-flip', 'moon-disc',
     'black-white-grove', 'panda-bamboo', 'patient-acorn',
   ]);
   expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
@@ -447,6 +472,7 @@ it('persists a terminal draw and the session hint snapshot through the real Reve
     difficulty: 'thinking',
     completedAt: 400,
   });
+  expect(screen.getByText(/新貼紙來了：耐心橡果/)).toBeVisible();
 });
 
 it('keeps the saved opening difficulty for an in-progress reloaded session', () => {

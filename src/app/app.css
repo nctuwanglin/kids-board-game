@@ -84,6 +84,7 @@ h2 {
 .treehouse-entry {
   display: flex;
   width: min(100%, 960px);
+  min-width: var(--touch-min);
   min-height: var(--touch-min);
   align-items: center;
   justify-content: center;
@@ -301,7 +302,8 @@ h2 {
 .treehouse-zone {
   position: relative;
   width: 100%;
-  min-height: clamp(300px, 54vw, 520px);
+  min-width: var(--touch-min);
+  min-height: max(var(--touch-min), clamp(300px, 54vw, 520px));
   overflow: hidden;
   border: 6px solid #8b603e;
   border-radius: 28px;
@@ -379,7 +381,6 @@ h2 {
 
 .collect-button,
 .reward-feedback button {
-  min-height: var(--touch-min);
   padding: 8px 14px;
   border: 2px solid var(--bamboo-ink);
   border-radius: 16px;
@@ -387,6 +388,16 @@ h2 {
   font-weight: 800;
   background: #fff;
   cursor: pointer;
+}
+
+.collect-button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+
+.reward-feedback button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 .empty-collection {
@@ -398,7 +409,7 @@ h2 {
 
 .sticker-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(56px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -412,6 +423,8 @@ h2 {
 }
 
 .sticker-button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   padding: 5px;
   border: 3px solid transparent;
   color: var(--bamboo-ink);

@@ -1,6 +1,8 @@
 import type { GameId } from '../../core/game/types';
 import type { AppDataV1 } from '../../core/storage/schema';
+import { GAME_CATALOG } from '../../app/gameCatalog';
 import type { GameLessonId } from '../lessons/catalog';
+import { getCompletedLessons } from '../lessons/progress';
 
 export type RewardKingdom = GameId | 'forest';
 
@@ -127,6 +129,29 @@ export function removePlacement(data: AppDataV1, id: string): AppDataV1 {
   const placements = { ...data.rewards.placements };
   delete placements[id];
   return { ...data, rewards: { ...data.rewards, placements } };
+}
+
+export function reconcileRewards(data: AppDataV1): AppDataV1 {
+  const entitled = new Set<string>();
+  for (const { id: gameId } of GAME_CATALOG) {
+    const completedLessons = getCompletedLessons(data, gameId);
+    for (const lessonId of completedLessons) entitled.add(LESSON_REWARDS[lessonId]);
+    if (completedLessons.length === 4) entitled.add(KINGDOM_REWARDS[gameId]);
+  }
+  if (data.gameSummaries.length > 0) entitled.add('patient-acorn');
+
+  const current = new Set(data.rewards.unlocked);
+  const missing = REWARD_CATALOG
+    .map(({ id }) => id)
+    .filter((id) => entitled.has(id) && !current.has(id));
+  if (missing.length === 0) return data;
+  return {
+    ...data,
+    rewards: {
+      unlocked: [...data.rewards.unlocked, ...missing],
+      placements: data.rewards.placements,
+    },
+  };
 }
 
 export function clampCoordinate(value: number): number {

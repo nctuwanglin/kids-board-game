@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createSession,
   playMove,
@@ -23,7 +23,12 @@ import {
 } from '../../core/storage/store';
 import type { GameLessonId } from '../lessons/catalog';
 import { completeLesson } from '../lessons/progress';
-import { earnedRewards, rewardById, type RewardEvent } from '../rewards/rewards';
+import {
+  earnedRewards,
+  reconcileRewards,
+  rewardById,
+  type RewardEvent,
+} from '../rewards/rewards';
 import { BoardView } from './BoardView';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
@@ -167,9 +172,11 @@ function restoreGame(
   lessonId: GameLessonId | undefined,
   storage: StorageAdapter,
   openingDifficulty: NpcDifficulty,
+  sourceData?: AppDataV1,
 ): RestoredGame {
   const fallback = makeSession(adapter, mode, lessonId);
-  const saved = loadAppData(storage).data.savedGames[savedGameKey(adapter, mode, lessonId)];
+  const saved = (sourceData ?? loadAppData(storage).data)
+    .savedGames[savedGameKey(adapter, mode, lessonId)];
   const fallbackGame = {
     session: fallback,
     pendingPromotion: null,
@@ -240,7 +247,7 @@ function persistSession(
   sourceData?: AppDataV1,
   independentMove = false,
 ): SaveResult & { newRewardIds: string[] } {
-  let data = sourceData ?? loadAppData(storage).data;
+  let data = reconcileRewards(sourceData ?? loadAppData(storage).data);
   const newRewardIds: string[] = [];
   const award = (event: RewardEvent) => {
     const unlocked = earnedRewards(event, data.rewards.unlocked);
@@ -309,8 +316,9 @@ export function GameScreen({
 }: GameScreenProps) {
   const adapter = gameAdapterFor(gameId);
   const lesson = lessonFor(adapter, initialLesson);
+  const [openingLoad] = useState(() => loadAppData(storage));
   const [restoredGame] = useState(() => restoreGame(
-    adapter, mode, initialLesson, storage, npcDifficulty,
+    adapter, mode, initialLesson, storage, npcDifficulty, openingLoad.data,
   ));
   const [session, setSession] = useState(restoredGame.session);
   const [sessionId, setSessionId] = useState(restoredGame.sessionId);
@@ -336,7 +344,7 @@ export function GameScreen({
     restoredGame.pendingPromotion,
   );
   const [rotateTwoPlayerBoard] = useState(
-    () => loadAppData(storage).data.settings.rotateTwoPlayerBoard,
+    () => openingLoad.data.settings.rotateTwoPlayerBoard,
   );
   const [message, setMessage] = useState(
     restoredGame.pendingPromotion
@@ -347,11 +355,18 @@ export function GameScreen({
           : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state))),
   );
   const [rewardFeedback, setRewardFeedback] = useState<string[]>([]);
+  const savedInitialReconciliation = useRef(false);
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
     && session.result.status === 'playing'
     && currentPlayer === 'second';
   const gameFinished = session.result.status !== 'playing';
+
+  useEffect(() => {
+    if (!openingLoad.reconciled || savedInitialReconciliation.current) return;
+    savedInitialReconciliation.current = true;
+    saveAppData(storage, openingLoad.data);
+  }, [openingLoad, storage]);
 
   useEffect(() => {
     if (gameId !== 'jungle') return undefined;

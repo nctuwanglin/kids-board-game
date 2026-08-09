@@ -4,6 +4,7 @@ import {
   REWARD_CATALOG,
   earnedRewards,
   placeReward,
+  reconcileRewards,
   removePlacement,
 } from '../../src/features/rewards/rewards';
 
@@ -126,5 +127,91 @@ describe('treehouse placement data', () => {
     expect(removed.rewards.placements).toEqual({});
     expect(data.rewards.placements).toEqual({ 'panda-leaf': { x: 0.5, y: 0.5 } });
     expect(removePlacement(removed, 'panda-leaf')).toBe(removed);
+  });
+});
+
+describe('legacy reward entitlement reconciliation', () => {
+  it('derives a lesson sticker from one canonical completed lesson', () => {
+    const data = createDefaultAppData();
+    data.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 2 };
+
+    const reconciled = reconcileRewards(data);
+
+    expect(reconciled.rewards.unlocked).toEqual(['panda-leaf']);
+    expect(data.rewards.unlocked).toEqual([]);
+  });
+
+  it('derives all four lesson stickers and the kingdom milestone in fixed catalog order', () => {
+    const data = createDefaultAppData();
+    data.progress.reversi = {
+      completedLessons: [
+        'reversi-pieces', 'reversi-moves-4', 'reversi-mini-6', 'reversi-full-8',
+      ],
+      hintCount: 0,
+    };
+
+    expect(reconcileRewards(data).rewards.unlocked).toEqual([
+      'panda-leaf', 'bamboo-flip', 'moon-disc', 'black-white-grove', 'panda-bamboo',
+    ]);
+  });
+
+  it('derives first-completed-game from a valid summary without guessing the first independent move', () => {
+    const data = createDefaultAppData();
+    data.gameSummaries = [{
+      id: 'legacy-summary',
+      gameId: 'chess',
+      mode: 'local-two-player',
+      activity: { type: 'free' },
+      result: 'draw',
+      hints: 0,
+      difficulty: 'thinking',
+      completedAt: 10,
+    }];
+    data.savedGames = {};
+
+    expect(reconcileRewards(data).rewards.unlocked).toEqual(['patient-acorn']);
+    expect(reconcileRewards(data).rewards.unlocked).not.toContain('rabbit-footprint');
+  });
+
+  it('preserves existing order and placements, appends missing ids, and becomes referentially idempotent', () => {
+    const data = createDefaultAppData();
+    data.progress.reversi = {
+      completedLessons: ['reversi-pieces', 'reversi-moves-4'],
+      hintCount: 0,
+    };
+    data.gameSummaries = [{
+      id: 'legacy-summary',
+      gameId: 'reversi',
+      mode: 'single',
+      activity: { type: 'free' },
+      result: 'win',
+      hints: 0,
+      difficulty: 'practice',
+      completedAt: 20,
+    }];
+    data.rewards.unlocked = ['patient-acorn', 'panda-leaf'];
+    data.rewards.placements = { 'patient-acorn': { x: 0.2, y: 0.7 } };
+
+    const reconciled = reconcileRewards(data);
+
+    expect(reconciled.rewards.unlocked).toEqual([
+      'patient-acorn', 'panda-leaf', 'bamboo-flip',
+    ]);
+    expect(reconciled.rewards.placements).toBe(data.rewards.placements);
+    expect(reconcileRewards(reconciled)).toBe(reconciled);
+  });
+
+  it('uses only the canonical contiguous prefix from damaged lesson progress', () => {
+    const data = createDefaultAppData();
+    data.progress.reversi = {
+      completedLessons: ['reversi-mini-6', 'reversi-pieces', 'future-lesson'],
+      hintCount: 0,
+    };
+    data.progress.future = {
+      completedLessons: ['reversi-pieces', 'reversi-moves-4'],
+      hintCount: 0,
+    };
+
+    expect(reconcileRewards(data).rewards.unlocked).toEqual(['panda-leaf']);
   });
 });

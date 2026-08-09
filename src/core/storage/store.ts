@@ -5,6 +5,7 @@ import {
   validateAppDataV1,
   type AppDataV1,
 } from './schema';
+import { reconcileRewards } from '../../features/rewards/rewards';
 
 export const APP_DATA_STORAGE_KEY = 'qiqi-forest:v1';
 export const CLEAR_APP_DATA_CONFIRMATION = '確認清除且無法復原' as const;
@@ -44,6 +45,7 @@ export type SaveResult =
 export type LoadResult = {
   data: AppDataV1;
   warning?: 'corrupt-data' | 'unsupported-version' | 'storage-unavailable';
+  reconciled?: true;
 };
 
 export type ClearResult =
@@ -68,12 +70,21 @@ export function loadAppData(storage: StorageAdapter): LoadResult {
   }
 
   const data = validateAppDataV1(parsed);
-  if (data) return { data };
+  if (data) return withReconciledRewards(data);
 
+  const recovered = recoverAppDataV1(parsed);
+  const warning = hasUnsupportedVersion(parsed) ? 'unsupported-version' : 'corrupt-data';
+  const reconciled = reconcileRewards(recovered);
   return {
-    data: recoverAppDataV1(parsed),
-    warning: hasUnsupportedVersion(parsed) ? 'unsupported-version' : 'corrupt-data',
+    data: reconciled,
+    warning,
+    ...(warning === 'corrupt-data' && reconciled !== recovered ? { reconciled: true } : {}),
   };
+}
+
+function withReconciledRewards(data: AppDataV1): LoadResult {
+  const reconciled = reconcileRewards(data);
+  return reconciled === data ? { data } : { data: reconciled, reconciled: true };
 }
 
 export function saveAppData(storage: StorageAdapter, data: AppDataV1): SaveResult {
