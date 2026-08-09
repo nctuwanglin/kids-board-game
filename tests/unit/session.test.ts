@@ -1,6 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { getGameRules, registerGame } from '../../src/core/game/registry';
-import { createSession, playMove, selectPosition, undoTurn } from '../../src/core/game/session';
+import {
+  createSession,
+  playMove,
+  selectPosition,
+  undoTurn,
+  type GameSession,
+} from '../../src/core/game/session';
 import type { GameRules, Player, Position } from '../../src/core/game/types';
 
 type LineMove = { from: number; to: number };
@@ -54,6 +60,49 @@ describe('game session', () => {
     session = playMove(session, { from: 0, to: 1 }).session;
 
     expect(undoTurn(session).state).toEqual(rules.initialState());
+  });
+
+  it('undoes only the latest child move when a pass keeps first on turn', () => {
+    const rules = makeLineGameRules();
+    const beforeFirstChild: LineState = { moves: [], turn: 'first' };
+    const beforeSecondChild: LineState = {
+      moves: [{ from: 0, to: 1 }],
+      turn: 'first',
+    };
+    const afterSecondChild: LineState = {
+      moves: [{ from: 0, to: 1 }, { from: 0, to: 1 }],
+      turn: 'second',
+    };
+    const session: GameSession<LineState, LineMove> = {
+      ...createSession(rules, 'single'),
+      state: afterSecondChild,
+      history: [beforeFirstChild, beforeSecondChild],
+    };
+
+    expect(undoTurn(session).state).toEqual(beforeSecondChild);
+    expect(undoTurn(session).history).toEqual([beforeFirstChild]);
+  });
+
+  it('undoes every NPC pass move back to the previous first-player turn', () => {
+    const rules = makeLineGameRules();
+    const beforeChild: LineState = { moves: [], turn: 'first' };
+    const afterChild: LineState = { moves: [{ from: 0, to: 1 }], turn: 'second' };
+    const afterFirstNpc: LineState = {
+      moves: [{ from: 0, to: 1 }, { from: 3, to: 2 }],
+      turn: 'second',
+    };
+    const afterSecondNpc: LineState = {
+      moves: [{ from: 0, to: 1 }, { from: 3, to: 2 }, { from: 3, to: 2 }],
+      turn: 'first',
+    };
+    const session: GameSession<LineState, LineMove> = {
+      ...createSession(rules, 'single'),
+      state: afterSecondNpc,
+      history: [beforeChild, afterChild, afterFirstNpc],
+    };
+
+    expect(undoTurn(session).state).toEqual(beforeChild);
+    expect(undoTurn(session).history).toEqual([]);
   });
 
   it('clears selection when selecting the same current-player piece', () => {

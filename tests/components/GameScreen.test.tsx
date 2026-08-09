@@ -1,16 +1,20 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+// @ts-expect-error Vitest provides Node APIs while the application tsconfig omits Node globals.
+import { readFileSync } from 'node:fs';
 import { App } from '../../src/app/App';
 import { saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { createDefaultAppData } from '../../src/core/storage/schema';
 import { GameScreen } from '../../src/features/play/GameScreen';
 import {
+  createReversiState,
   reversiRules,
   reversiStateFromRows,
   type ReversiState,
 } from '../../src/games/reversi/rules';
 
 const STORAGE_KEY = 'qiqi-forest:v1';
+const appCss = readFileSync('src/app/app.css', 'utf8');
 
 class MemoryStorage implements StorageAdapter {
   private values = new Map<string, string>();
@@ -38,13 +42,14 @@ function seedSavedGame(
   state: ReversiState,
   mode: 'single' | 'local-two-player',
   lessonId: 'reversi-moves-4' | null = null,
+  history: readonly ReversiState[] = [],
 ) {
   const data = createDefaultAppData();
   data.savedGames[key] = {
     mode,
     lessonId,
     state: reversiRules.serialize(state),
-    history: [],
+    history: history.map((historyState) => reversiRules.serialize(historyState)),
   };
   saveAppData(storage, data);
 }
@@ -93,6 +98,25 @@ it('starts the 4×4 movement lesson through the production App flow', async () =
 
   expect(screen.getByRole('button', { name: /白棋/ })).toBeVisible();
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
+});
+
+it('reinitializes the production GameScreen when switching from free play to lesson', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  render(<App storage={storage} />);
+
+  fireEvent.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  fireEvent.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  fireEvent.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  fireEvent.click(screen.getByRole('button', { name: /回森林地圖/ }));
+
+  fireEvent.click(screen.getByRole('button', { name: /黑白竹谷/ }));
+  fireEvent.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
+  fireEvent.click(screen.getByRole('button', { name: /4×4 移動小教室/ }));
+
+  expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(16);
+  expect(discCounts()).toEqual({ black: 2, white: 2 });
 });
 
 it('shows an honest arrival screen instead of Reversi controls for another kingdom', async () => {
@@ -424,6 +448,13 @@ it('exposes the 390px 48px-cell CSS contract for an 8×8 board', () => {
     'board-size-8',
     'board-target-48',
   );
+  expect(screen.getByRole('grid', { name: '黑白棋棋盤' })).toHaveAttribute(
+    'data-target-cell-size',
+    '48px',
+  );
+  expect(appCss).toContain('@media (min-width: 800px)');
+  expect(appCss).toContain('width: min(100%, var(--target-board-size));');
+  expect(appCss).toContain('--target-board-size: calc(');
 });
 
 it('changes the shake animation marker on every illegal attempt without changing state', () => {
@@ -441,4 +472,161 @@ it('changes the shake animation marker on every illegal attempt without changing
 
   expect(firstMarker).not.toBe(secondMarker);
   expect(discCounts()).toEqual(initial);
+});
+
+it('undoes only the latest child move when Reversi passes back to the child', () => {
+  const storage = new MemoryStorage();
+  seedSavedGame(storage, 'reversi:single:reversi-moves-4', reversiStateFromRows([
+    'BBBB',
+    'BBBB',
+    'BBWW',
+    'BW..',
+  ], 'first'), 'single', 'reversi-moves-4');
+  render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={storage}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /白棋/ }));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(discCounts().black + discCounts().white).toBe(15);
+  fireEvent.click(screen.getByRole('button', { name: /白棋/ }));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(discCounts().black + discCounts().white).toBe(16);
+
+  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
+  expect(discCounts().black + discCounts().white).toBe(15);
+  expect(screen.getByText('黑棋輪到你')).toBeVisible();
+});
+
+it('undoes the child move and both NPC moves after an NPC-retained pass', async () => {
+  vi.useFakeTimers();
+  const storage = new MemoryStorage();
+  seedSavedGame(
+    storage,
+    'reversi:single:reversi-moves-4',
+    reversiStateFromRows([
+      'WWWW',
+      'WWWW',
+      'WWBB',
+      'WB..',
+    ], 'second'),
+    'single',
+    'reversi-moves-4',
+    [createReversiState(4)],
+  );
+  render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={storage}
+    />,
+  );
+
+  await act(async () => vi.advanceTimersByTime(250));
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(discCounts().black + discCounts().white).toBe(16);
+  fireEvent.click(screen.getByRole('button', { name: '悔棋' }));
+  expect(discCounts()).toEqual({ black: 2, white: 2 });
+});
+
+it('locks the lesson token during NPC ownership, pause and local handoff', () => {
+  vi.useFakeTimers();
+  const npcStorage = new MemoryStorage();
+  seedSavedGame(
+    npcStorage,
+    'reversi:single:reversi-moves-4',
+    reversiStateFromRows([
+      'WWWW',
+      'WWWW',
+      'WWBB',
+      'WB..',
+    ], 'second'),
+    'single',
+    'reversi-moves-4',
+  );
+  const npcView = render(
+    <GameScreen
+      mode="single"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={npcStorage}
+    />,
+  );
+  const npcToken = screen.getByRole('button', { name: /白棋/ });
+  const npcMessage = screen.getByLabelText('小兔子教練').textContent;
+  expect(npcToken).toBeDisabled();
+  fireEvent.click(npcToken);
+  expect(screen.queryAllByLabelText('可以走到這裡')).toHaveLength(0);
+  expect(screen.getByLabelText('小兔子教練')).toHaveTextContent(npcMessage ?? '');
+  npcView.unmount();
+
+  const pausedView = render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={new MemoryStorage()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '暫停' }));
+  const pausedToken = screen.getByRole('button', { name: /白棋/ });
+  expect(pausedToken).toBeDisabled();
+  fireEvent.click(pausedToken);
+  expect(screen.queryAllByLabelText('可以走到這裡')).toHaveLength(0);
+  pausedView.unmount();
+
+  render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={new MemoryStorage()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /白棋/ }));
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  const handoffToken = screen.getByRole('button', { name: /白棋/ });
+  const handoffMessage = screen.getByLabelText('小兔子教練').textContent;
+  expect(handoffToken).toBeDisabled();
+  fireEvent.click(handoffToken);
+  expect(screen.queryAllByLabelText('可以走到這裡')).toHaveLength(0);
+  expect(screen.getByLabelText('小兔子教練')).toHaveTextContent(handoffMessage ?? '');
+});
+
+it('rejects mixed-size saved history and preserves unrelated save slots', () => {
+  const storage = new MemoryStorage();
+  const data = createDefaultAppData();
+  data.savedGames['reversi:local-two-player:reversi-moves-4'] = {
+    mode: 'local-two-player',
+    lessonId: 'reversi-moves-4',
+    state: reversiRules.serialize(reversiStateFromRows([
+      'WWWW',
+      'WWWW',
+      'WWBB',
+      'WB..',
+    ], 'first')),
+    history: [reversiRules.serialize(createReversiState(8))],
+  };
+  data.savedGames['reversi:single:free'] = { untouched: true };
+  saveAppData(storage, data);
+
+  render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      initialLesson="reversi-moves-4"
+      storage={storage}
+    />,
+  );
+
+  expect(discCounts()).toEqual({ black: 2, white: 2 });
+  expect(screen.getAllByRole('gridcell')).toHaveLength(16);
+  const unchanged = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
+  expect(unchanged.savedGames['reversi:single:free']).toEqual({ untouched: true });
 });

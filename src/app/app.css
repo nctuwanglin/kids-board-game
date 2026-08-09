@@ -545,12 +545,13 @@ h2 {
 
 .reversi-board {
   --board-size: 8;
+  --board-border-size: 5px;
   display: grid;
   width: min(100%, 540px);
   aspect-ratio: 1;
   grid-template-columns: repeat(var(--board-size), minmax(0, 1fr));
   overflow: hidden;
-  border: 5px solid var(--bamboo-ink);
+  border: var(--board-border-size) solid var(--bamboo-ink);
   border-radius: 12px;
   background: var(--bamboo-ink);
   transition: transform 360ms ease;
@@ -558,6 +559,13 @@ h2 {
 
 .board-target-48 {
   --target-cell-size: 48px;
+  --target-board-size: calc(
+    var(--target-cell-size) + var(--target-cell-size) + var(--target-cell-size)
+    + var(--target-cell-size) + var(--target-cell-size) + var(--target-cell-size)
+    + var(--target-cell-size) + var(--target-cell-size)
+    + var(--board-border-size) + var(--board-border-size)
+  );
+  width: min(100%, var(--target-board-size));
 }
 
 .board-cell {
@@ -792,9 +800,10 @@ h2 {
   }
 
   .reversi-board.board-target-48 {
-    width: 100%;
-    max-width: 390px;
-    border-width: 3px;
+    --board-border-size: 3px;
+    width: min(100%, var(--target-board-size));
+    max-width: none;
+    border-width: var(--board-border-size);
     border-radius: 0;
   }
 }
@@ -820,7 +829,9 @@ h2 {
   .activity-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media (min-width: 800px) {
   .game-screen {
     padding: 24px 28px 36px;
   }

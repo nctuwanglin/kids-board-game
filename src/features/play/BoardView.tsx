@@ -36,6 +36,7 @@ export function BoardView({
     <div
       aria-label="黑白棋棋盤"
       className={`reversi-board board-size-${size}${size === 8 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}${shakeMarker > 0 ? ` shake shake-${shakeMarker % 2 === 0 ? 'even' : 'odd'}` : ''}`}
+      data-target-cell-size={size === 8 ? '48px' : undefined}
       data-shake-marker={shakeMarker}
       role="grid"
       style={{ '--board-size': size } as React.CSSProperties}

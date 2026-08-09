@@ -30,6 +30,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   if (screen.page === 'play') {
     return (
       <GameScreen
+        key={`${screen.mode}:${screen.lessonId ?? 'free'}`}
         mode={screen.mode}
         npcDifficulty={screen.difficulty}
         initialLesson={screen.lessonId}

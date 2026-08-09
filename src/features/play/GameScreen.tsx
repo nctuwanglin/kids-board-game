@@ -70,6 +70,15 @@ function restoreSession(
   try {
     const state = reversiRules.deserialize(entry.state);
     const history = entry.history.map((value) => reversiRules.deserialize(value));
+    const expectedBoardSize = lessonId
+      ? LESSONS.reversi.find(({ id }) => id === lessonId)?.boardSize ?? state.board.length
+      : state.board.length;
+    if (
+      state.board.length !== expectedBoardSize
+      || history.some((historyState) => historyState.board.length !== expectedBoardSize)
+    ) {
+      return fallback;
+    }
     return {
       ...fallback,
       state,
@@ -247,6 +256,7 @@ export function GameScreen({
               className="lesson-piece-control"
               type="button"
               aria-pressed={showLegalMoves}
+              disabled={paused || npcOwnsTurn || showHandoff}
               onClick={() => {
                 setShowLegalMoves(true);
                 setShakeMarker(0);

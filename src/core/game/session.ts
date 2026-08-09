@@ -1,4 +1,4 @@
-import type { GameMode, GameResult, GameRules, Position } from './types';
+import type { GameMode, GameResult, GameRules, Player, Position } from './types';
 
 export interface GameSession<S, M> {
   rules: GameRules<S, M>;
@@ -71,8 +71,29 @@ export function playMove<S, M>(session: GameSession<S, M>, move: M): PlayMoveRes
 }
 
 export function undoTurn<S, M>(session: GameSession<S, M>): GameSession<S, M> {
-  const turnsToUndo = session.mode === 'single' ? 2 : 1;
-  const stateIndex = Math.max(0, session.history.length - turnsToUndo);
+  if (session.mode === 'single') return undoToPreviousPlayerTurn(session, 'first');
+  return restoreHistoryState(session, session.history.length - 1);
+}
+
+export function undoToPreviousPlayerTurn<S, M>(
+  session: GameSession<S, M>,
+  player: Player,
+): GameSession<S, M> {
+  let stateIndex = session.history.length - 1;
+  while (stateIndex >= 0
+    && session.rules.currentPlayer(session.history[stateIndex]) !== player) {
+    stateIndex -= 1;
+  }
+  return restoreHistoryState(session, stateIndex);
+}
+
+function restoreHistoryState<S, M>(
+  session: GameSession<S, M>,
+  stateIndex: number,
+): GameSession<S, M> {
+  if (stateIndex < 0) {
+    return { ...session, selected: null, lastError: null };
+  }
   const state = session.history[stateIndex] ?? session.state;
 
   return {

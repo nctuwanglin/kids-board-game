@@ -157,3 +157,58 @@ exit 0, no output
 
 - 390px 的實際 browser 幾何量測依 review 指示留給 Task 14；本輪以明確 class contract 與 box-model CSS 固定 384px usable grid。
 - 真機觸控與幼兒可用性研究仍屬後續驗收，不影響本輪自動測試與 build 結果。
+
+---
+
+## Pass-aware undo review 修正輪（2026-08-09）
+
+### RED 證據
+
+先以 session-level regression 重現固定撤兩手的錯誤：
+
+```text
+npm test -- --run tests/unit/session.test.ts
+Test Files  1 failed (1)
+Tests       2 failed | 6 passed (8)
+```
+
+再加入 production component regressions，首次聚焦執行結果：
+
+```text
+Test Files  1 failed (1)
+Tests       4 failed | 2 passed | 20 skipped (26)
+```
+
+失敗涵蓋：8×8 的 48px CSS target 未實際使用、教學棋子在 NPC／暫停／交棒時仍可操作、混合棋盤尺寸的 saved history 被接受，以及 pass-chain NPC 測試的分段 timer 行為。
+
+### GREEN 與最終驗證
+
+```text
+# 聚焦 review regressions
+Test Files  1 passed (1)
+Tests       6 passed | 20 skipped (26)
+
+# Task 5 component + session regressions
+Test Files  2 passed (2)
+Tests       34 passed (34)
+
+npm test -- --run
+Test Files  6 passed (6)
+Tests       74 passed (74)
+
+npm run build
+tsc -b && vite build
+✓ 28 modules transformed
+✓ built in 99ms
+
+git diff --check
+exit 0, no output
+```
+
+### 自我檢視
+
+1. **Pass-aware undo：** 單人悔棋回溯 history 到最近一次孩子（first）落子前；孩子因 pass 連走只撤一手，NPC 因 pass 連走則完整撤回該輪。雙人仍只撤一手。
+2. **操作鎖定：** lesson token 與棋盤共用 NPC ownership、pause、handoff 三種鎖定條件，鎖定期間不會揭示提示或改寫教練訊息。
+3. **響應式棋盤：** 兩欄棋局延後至 800px；8×8 使用 `--target-cell-size: 48px` 計算 board border-box，在 390px viewport 搭配 3px 邊框得到 384px grid，在 768px 單欄版面仍維持相同 cell target。
+4. **Route reset：** `GameScreen` key 包含 mode 與 lesson id，production flow 在自由對局與課程間切換時會建立新 session state。
+5. **Restore safety：** saved state 與每筆 history 必須維持一致棋盤尺寸；課程另須符合 catalog board size。無效 slot 回退新棋局，其他 save slot 不受影響。
