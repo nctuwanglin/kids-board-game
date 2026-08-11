@@ -394,6 +394,10 @@ describe('parent settings and summaries', () => {
         result: 'win', hints: 0, difficulty: 'expert', completedAt: 100,
       },
       {
+        id: 'single-draw', gameId: 'checkers', mode: 'single', activity: { type: 'free' },
+        result: 'draw', hints: 0, difficulty: 'thinking', completedAt: 150,
+      },
+      {
         id: 'local-draw', gameId: 'jungle', mode: 'local-two-player', activity: { type: 'free' },
         result: 'draw', hints: 0, difficulty: 'thinking', completedAt: 200,
       },
@@ -419,9 +423,12 @@ describe('parent settings and summaries', () => {
       expect(item).toHaveTextContent('自由對局');
       expect(item).not.toHaveTextContent(/一起練習|動動腦|小小高手/);
     }
-    expect(items[3]).toHaveTextContent('黑白棋・獲勝');
+    expect(items[3]).toHaveTextContent('跳棋・平手');
     expect(items[3]).toHaveTextContent('單人');
-    expect(items[3]).toHaveTextContent('小小高手');
+    expect(items[3]).toHaveTextContent('動動腦');
+    expect(items[4]).toHaveTextContent('黑白棋・獲勝');
+    expect(items[4]).toHaveTextContent('單人');
+    expect(items[4]).toHaveTextContent('小小高手');
   });
 
   it('clears a temporary save warning after a successful save and preserves load-recovery warnings', () => {

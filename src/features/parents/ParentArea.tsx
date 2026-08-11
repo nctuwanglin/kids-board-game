@@ -58,7 +58,7 @@ function summaryResultLabel(summary: GameSummary): string {
     if (summary.result === 'draw') return '和局';
     return summary.result === 'win' ? '先手獲勝' : '後手獲勝';
   }
-  if (summary.result === 'draw') return '和局';
+  if (summary.result === 'draw') return '平手';
   return summary.result === 'win' ? '獲勝' : '落敗';
 }
 

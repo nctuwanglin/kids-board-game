@@ -41,3 +41,9 @@ Playwright was not run. A prior escalation request was rejected by the external 
 - TypeScript and Vite production build passed.
 - `git diff --check` passed with no whitespace errors.
 - Playwright was not requested or run in this review round.
+
+## Review fix round 2
+
+- Restored the established single-player draw label `平手` while keeping local two-player draws labeled `和局`.
+- Added a focused regression containing both single and local draw summaries, together with their mode-specific difficulty display rules.
+- RED: the new single summary rendered `跳棋・和局`; GREEN: it renders `跳棋・平手`, while the local summary remains `鬥獸棋・和局`.
