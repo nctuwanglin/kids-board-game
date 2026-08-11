@@ -40,6 +40,76 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('shows a friendly offline status and removes it when connection returns', () => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  render(<App storage={new MemoryStorage()} />);
+
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  fireEvent(window, new Event('offline'));
+  expect(screen.getByRole('status')).toHaveTextContent('已下載的遊戲仍可繼續玩');
+  expect(screen.getByRole('status')).not.toHaveTextContent(/Error|failed|network/i);
+
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  fireEvent(window, new Event('online'));
+  expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
+});
+
+it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', () => {
+  const speak = vi.fn();
+  const cancel = vi.fn();
+  const voice = { lang: 'zh-TW', name: '測試語音' } as SpeechSynthesisVoice;
+  class Utterance {
+    lang = '';
+    voice: SpeechSynthesisVoice | null = null;
+    constructor(readonly text: string) {}
+  }
+  Object.defineProperty(globalThis, 'speechSynthesis', {
+    configurable: true,
+    value: { cancel, getVoices: () => [voice], speak },
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    configurable: true,
+    value: Utterance,
+  });
+  const settings = createDefaultAppData().settings;
+  const view = render(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      settings={settings}
+      storage={new MemoryStorage()}
+    />,
+  );
+
+  expect(screen.getByText('把棋放到珊瑚色的小果子上。')).toBeVisible();
+  expect(speak).not.toHaveBeenCalled();
+
+  const hint = screen.getByRole('button', { name: '小兔子提示' });
+  fireEvent.pointerDown(hint);
+  fireEvent.click(hint);
+  expect(screen.getByText('試著把這顆棋放到亮亮的格子')).toBeVisible();
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(speak).toHaveBeenCalledTimes(1);
+  expect(speak.mock.calls[0]?.[0]).toMatchObject({
+    text: '試著把這顆棋放到亮亮的格子', lang: 'zh-TW', voice,
+  });
+
+  view.rerender(
+    <GameScreen
+      mode="local-two-player"
+      npcDifficulty="practice"
+      settings={{ ...settings, voice: false }}
+      storage={new MemoryStorage()}
+    />,
+  );
+  fireEvent.pointerDown(hint);
+  fireEvent.click(hint);
+  expect(speak).toHaveBeenCalledTimes(1);
+
+  Reflect.deleteProperty(globalThis, 'speechSynthesis');
+  Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance');
+});
+
 function seedSavedGame(
   storage: MemoryStorage,
   key: string,

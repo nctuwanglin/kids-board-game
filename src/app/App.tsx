@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId, GameMode } from '../core/game/types';
 import type { NpcDifficulty } from '../core/npc/search';
 import {
@@ -14,6 +14,11 @@ import { ModePicker } from '../features/play/ModePicker';
 import type { GameLessonId } from '../features/lessons/catalog';
 import { Treehouse } from '../features/rewards/Treehouse';
 import { ParentArea } from '../features/parents/ParentArea';
+import {
+  registerPwa as defaultPwaRegistrar,
+  type PwaNotice,
+  type PwaRegistrar,
+} from '../core/pwa/registration';
 import './app.css';
 
 type Screen =
@@ -29,13 +34,63 @@ type Screen =
     lessonId?: GameLessonId;
   };
 
-export function App({ storage }: { storage?: StorageAdapter } = {}) {
+export function App({
+  storage,
+  registerPwa = defaultPwaRegistrar,
+}: { storage?: StorageAdapter; registerPwa?: PwaRegistrar } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
   const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
   const [initialLoad] = useState(() => loadAppData(appStorage));
   const [appData, setAppData] = useState(initialLoad.data);
   const [storageWarning, setStorageWarning] = useState(initialLoad.warning);
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [pwaNotice, setPwaNotice] = useState<PwaNotice>();
   const savedInitialReconciliation = useRef(false);
+
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  useEffect(() => registerPwa({
+    onUpdateReady: (update) => setPwaNotice({
+      kind: 'update-ready',
+      onUpdate: () => {
+        void update()
+          .then(() => setPwaNotice(undefined))
+          .catch(() => setPwaNotice({
+            kind: 'error',
+            onDismiss: () => setPwaNotice(undefined),
+          }));
+      },
+      onDismiss: () => setPwaNotice(undefined),
+    }),
+    onOfflineReady: () => setPwaNotice({
+      kind: 'offline-ready',
+      onDismiss: () => setPwaNotice(undefined),
+    }),
+    onError: () => setPwaNotice({
+      kind: 'error',
+      onDismiss: () => setPwaNotice(undefined),
+    }),
+  }), [registerPwa]);
+
+  const withNetworkStatus = (content: ReactNode) => (
+    <>
+      {!online && (
+        <p aria-live="polite" className="offline-status" role="status">
+          目前沒有網路，已下載的遊戲仍可繼續玩。
+        </p>
+      )}
+      {content}
+    </>
+  );
 
   useEffect(() => {
     if (!initialLoad.reconciled || savedInitialReconciliation.current) return;
@@ -45,21 +100,22 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   }, [appStorage, initialLoad]);
 
   if (screen.page === 'map') {
-    return (
+    return withNetworkStatus(
       <ForestMap
         data={appData}
         onSelect={(gameId) => setScreen({ page: 'mode', gameId })}
         onOpenTreehouse={() => setScreen({ page: 'treehouse' })}
         onOpenParentArea={() => setScreen({ page: 'parent' })}
-      />
+      />,
     );
   }
 
   if (screen.page === 'parent') {
-    return (
+    return withNetworkStatus(
       <ParentArea
         data={appData}
         initialWarning={storageWarning}
+        pwaNotice={pwaNotice}
         storage={appStorage}
         onBack={() => setScreen({ page: 'map' })}
         onChange={setAppData}
@@ -72,12 +128,12 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
           setStorageWarning(undefined);
           setScreen({ page: 'map' });
         }}
-      />
+      />,
     );
   }
 
   if (screen.page === 'treehouse') {
-    return (
+    return withNetworkStatus(
       <Treehouse
         data={appData}
         onBack={() => setScreen({ page: 'map' })}
@@ -86,12 +142,12 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
           if (!result.ok) setStorageWarning('storage-unavailable');
           setAppData(nextData);
         }}
-      />
+      />,
     );
   }
 
   if (screen.page === 'play') {
-    return (
+    return withNetworkStatus(
       <GameScreen
         key={`${screen.gameId}:${screen.mode}:${screen.lessonId ?? 'free'}`}
         data={appData}
@@ -106,7 +162,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         onExit={() => {
           setScreen({ page: 'map' });
         }}
-      />
+      />,
     );
   }
 
@@ -114,8 +170,8 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
     && screen.gameId !== 'checkers' && screen.gameId !== 'chess'
     && screen.gameId !== 'xiangqi') {
     const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
-    if (!kingdom) return null;
-    return (
+    if (!kingdom) return withNetworkStatus(null);
+    return withNetworkStatus(
       <main className="kingdom-arrival">
         <span className="arrival-icon" role="img" aria-label={`${kingdom.name}圖案`}>
           {kingdom.icon}
@@ -124,7 +180,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
         <h1>抵達{kingdom.name}</h1>
         <p>這座王國快準備好了，先回森林看看別的地方吧。</p>
         <button type="button" onClick={() => setScreen({ page: 'map' })}>回森林地圖</button>
-      </main>
+      </main>,
     );
   }
 
@@ -136,7 +192,7 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
   ) => {
     setScreen({ page: 'play', gameId: playableGameId, mode, difficulty, lessonId });
   };
-  return (
+  return withNetworkStatus(
     <ModePicker
       data={appData}
       gameId={screen.gameId}
@@ -146,6 +202,6 @@ export function App({ storage }: { storage?: StorageAdapter } = {}) {
             : screen.gameId === 'xiangqi' ? '象棋' : '跳棋'}
       onBack={() => setScreen({ page: 'map' })}
       onStart={startGame}
-    />
+    />,
   );
 }

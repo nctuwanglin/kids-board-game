@@ -41,6 +41,8 @@ import {
   type ChessPromotion,
 } from '../../games/chess/rules';
 import type { Square } from 'chess.js';
+import { PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
+import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
   gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
@@ -142,6 +144,28 @@ function freeMessageFor(adapter: GameAdapter, player: ReturnType<GameAdapter['ru
 
 function legalMessageFor(adapter: GameAdapter, player: ReturnType<GameAdapter['rules']['currentPlayer']>): string {
   return adapter.legalMessageForPlayer?.(player) ?? adapter.legalMessage;
+}
+
+function legalPromptFor(
+  adapter: GameAdapter,
+  player: ReturnType<GameAdapter['rules']['currentPlayer']>,
+): PromptKey {
+  if (adapter.id === 'jungle') return 'jungle-legal';
+  if (adapter.id === 'checkers') return player === 'first'
+    ? 'checkers-red-legal' : 'checkers-blue-legal';
+  if (adapter.id === 'chess') return player === 'first'
+    ? 'chess-white-legal' : 'chess-black-legal';
+  if (adapter.id === 'xiangqi') return player === 'first'
+    ? 'xiangqi-red-legal' : 'xiangqi-black-legal';
+  return 'try-highlight';
+}
+
+function illegalPromptFor(adapter: GameAdapter): PromptKey {
+  if (adapter.id === 'jungle') return 'jungle-illegal';
+  if (adapter.id === 'checkers') return 'checkers-illegal';
+  if (adapter.id === 'chess') return 'chess-illegal';
+  if (adapter.id === 'xiangqi') return 'xiangqi-illegal';
+  return 'illegal-move';
 }
 
 function isSquare(value: unknown): value is Square {
@@ -368,8 +392,11 @@ export function GameScreen({
           ? adapter.lessonVoice[lesson.voiceKey]
           : freeMessageFor(adapter, adapter.rules.currentPlayer(session.state))),
   );
+  const [audioPrompt, setAudioPrompt] = useState<{ key: PromptKey; sequence: number } | null>(null);
   const [rewardFeedback, setRewardFeedback] = useState<string[]>([]);
   const savedInitialReconciliation = useRef(false);
+  const userInteractedRef = useRef(false);
+  const currentSettings = settings ?? openingData.settings;
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
     && session.result.status === 'playing'
@@ -378,6 +405,29 @@ export function GameScreen({
   const boardRotated = mode === 'local-two-player'
     && rotateTwoPlayerBoard
     && currentPlayer === 'second';
+
+  const announcePrompt = (key: PromptKey) => {
+    setMessage(PROMPT_COPY[key]);
+    setAudioPrompt((current) => ({ key, sequence: (current?.sequence ?? 0) + 1 }));
+  };
+
+  useEffect(() => {
+    const allowAudio = () => { userInteractedRef.current = true; };
+    window.addEventListener('pointerdown', allowAudio, true);
+    window.addEventListener('keydown', allowAudio, true);
+    return () => {
+      window.removeEventListener('pointerdown', allowAudio, true);
+      window.removeEventListener('keydown', allowAudio, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!audioPrompt) return;
+    void playPrompt(audioPrompt.key, {
+      enabled: currentSettings.voice,
+      userInteracted: userInteractedRef.current,
+    });
+  }, [audioPrompt, currentSettings.voice]);
 
   useEffect(() => {
     if (!openingLoad.reconciled || savedInitialReconciliation.current) return;
@@ -484,7 +534,7 @@ export function GameScreen({
           };
           setSession(result.session);
           setShowLegalMoves(!lesson);
-          setMessage('森林夥伴下好囉，換你試試看。');
+          announcePrompt('npc-done');
           save(result.session, completedMove);
         }
       } catch {
@@ -499,7 +549,7 @@ export function GameScreen({
 
   const rejectMove = () => {
     setShakeMarker((marker) => marker + 1);
-    setMessage(adapter.illegalMessage);
+    announcePrompt(illegalPromptFor(adapter));
   };
 
   const completeMove = (move: unknown) => {
@@ -523,9 +573,11 @@ export function GameScreen({
     }
     setShowLegalMoves(!lesson);
     const statusMessage = adapter.statusMessage?.(result.session.state);
-    setMessage(lesson && lessonSucceeded(lesson, result.session.state, completedMove)
+    const nextMessage = lesson && lessonSucceeded(lesson, result.session.state, completedMove)
       ? adapter.id === 'reversi' ? '你把白棋夾住了！' : '你完成這一關了！'
-      : statusMessage ?? '換另一位小棋手囉。');
+      : statusMessage;
+    if (nextMessage) setMessage(nextMessage);
+    else announcePrompt('other-turn');
     save(result.session, completedMove, null, { independentMove: !lesson });
   };
 
@@ -537,9 +589,8 @@ export function GameScreen({
       setSession(nextSession);
       setShowLegalMoves(nextSession.selected !== null);
       setShakeMarker(0);
-      setMessage(nextSession.selected
-        ? legalMessageFor(adapter, currentPlayer)
-        : freeMessageFor(adapter, currentPlayer));
+      if (nextSession.selected) announcePrompt(legalPromptFor(adapter, currentPlayer));
+      else setMessage(freeMessageFor(adapter, currentPlayer));
       return;
     }
 
@@ -583,7 +634,7 @@ export function GameScreen({
     setShowLegalMoves(true);
     const hintPosition = adapter.hintPosition?.(session.state);
     if (hintPosition) setSession(selectPosition(session, hintPosition));
-    setMessage(legalMessageFor(adapter, currentPlayer));
+    announcePrompt(legalPromptFor(adapter, currentPlayer));
     const data = appDataRef.current;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
     const nextHintCount = sessionHintCount + 1;
@@ -650,7 +701,7 @@ export function GameScreen({
               onClick={() => {
                 setShowLegalMoves(true);
                 setShakeMarker(0);
-                setMessage(legalMessageFor(adapter, currentPlayer));
+                announcePrompt(legalPromptFor(adapter, currentPlayer));
               }}
             >
               <span aria-hidden="true" className={adapter.id === 'reversi' ? 'disc disc-white' : 'lesson-paw'}>
@@ -769,6 +820,11 @@ export function GameScreen({
           </div>
         </section>
       )}
+      <RestReminder
+        active={!paused && session.result.status === 'playing'}
+        minutes={currentSettings.restReminderMinutes}
+        onTakeBreak={() => setPaused(true)}
+      />
       {pendingPromotion && (
         <section
           aria-label="選擇升變棋子"

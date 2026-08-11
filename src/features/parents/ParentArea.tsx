@@ -17,6 +17,7 @@ import { LESSONS } from '../lessons/catalog';
 import { getCompletedLessons } from '../lessons/progress';
 import { rewardById } from '../rewards/rewards';
 import { ParentGate } from './ParentGate';
+import type { PwaNotice } from '../../core/pwa/registration';
 
 type OperationWarning = LoadResult['warning'] | 'save-failed' | 'clear-failed';
 
@@ -29,6 +30,7 @@ export interface ParentAreaProps {
   readonly onReset: (data: AppDataV1) => void;
   readonly onStorageAvailable?: () => void;
   readonly onStorageUnavailable?: () => void;
+  readonly pwaNotice?: PwaNotice;
 }
 
 const LESSONS_BY_GAME: Readonly<Record<GameId, readonly { id: string; goal: string }[]>> = {
@@ -161,6 +163,7 @@ export function ParentArea({
   onReset,
   onStorageAvailable,
   onStorageUnavailable,
+  pwaNotice,
 }: ParentAreaProps) {
   const [unlocked, setUnlocked] = useState(false);
   const [warning, setWarning] = useState<OperationWarning>(initialWarning);
@@ -250,6 +253,23 @@ export function ParentArea({
 
       <div className="parent-dashboard">
         {warning && <p className="parent-warning" role="alert">{WARNING_COPY[warning]}</p>}
+        {pwaNotice && (
+          <section aria-label="離線與更新狀態" className="parent-pwa-status" role="status">
+            <p>{pwaNotice.kind === 'update-ready'
+              ? '有新的森林版本可以使用。'
+              : pwaNotice.kind === 'offline-ready'
+                ? '遊戲已準備好，沒有網路時也能繼續玩。'
+                : '離線功能目前無法準備，連上網路時仍可正常遊玩。'}</p>
+            <div>
+              {pwaNotice.kind === 'update-ready' && pwaNotice.onUpdate && (
+                <button type="button" onClick={pwaNotice.onUpdate}>立即更新</button>
+              )}
+              <button type="button" onClick={pwaNotice.onDismiss}>
+                {pwaNotice.kind === 'update-ready' ? '稍後再說' : '知道了'}
+              </button>
+            </div>
+          </section>
+        )}
 
         <section className="parent-settings" aria-labelledby="parent-settings-title">
           <h2 id="parent-settings-title">遊戲設定</h2>

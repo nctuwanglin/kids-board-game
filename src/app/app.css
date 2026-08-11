@@ -869,6 +869,7 @@ h2 {
 
 .coach-rabbit {
   font-size: 2.8rem;
+  animation: coach-breathe 2.6s ease-in-out infinite;
 }
 
 .lesson-piece-control {
@@ -1833,6 +1834,49 @@ h2 {
   background: rgb(53 86 60 / 72%);
 }
 
+.rest-reminder-layer {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(53 86 60 / 78%);
+}
+
+.rest-reminder-card {
+  display: grid;
+  width: min(100%, 430px);
+  justify-items: center;
+  gap: 14px;
+  padding: 28px;
+  border: 4px solid #79a963;
+  border-radius: 30px;
+  color: var(--bamboo-ink);
+  text-align: center;
+  background: #fff8dc;
+  box-shadow: 0 12px 0 rgb(30 60 39 / 28%);
+}
+
+.rest-reminder-rabbit { font-size: 4.5rem; }
+.rest-reminder-card h2,
+.rest-reminder-card p { margin: 0; }
+.rest-reminder-card > div { display: grid; width: 100%; gap: 12px; }
+
+.rest-reminder-card button {
+  min-width: 48px;
+  min-height: 54px;
+  padding: 10px 16px;
+  border: 3px solid var(--bamboo-ink);
+  border-radius: 18px;
+  color: var(--bamboo-ink);
+  font: inherit;
+  font-weight: 900;
+  background: #fff;
+}
+
+.rest-reminder-card button:last-child { background: #dcefd0; }
+
 .promotion-layer {
   position: fixed;
   z-index: 12;
@@ -2084,6 +2128,47 @@ h2 {
   background: #fff0e5;
 }
 
+.offline-status {
+  position: fixed;
+  z-index: 30;
+  top: 8px;
+  left: 50%;
+  width: min(calc(100% - 24px), 620px);
+  margin: 0;
+  padding: 10px 16px;
+  border: 2px solid #35563c;
+  border-radius: 16px;
+  color: #26384b;
+  text-align: center;
+  background: #fff8dc;
+  box-shadow: 0 5px 0 rgb(53 86 60 / 20%);
+  transform: translateX(-50%);
+}
+
+.parent-pwa-status {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid #79a963;
+  border-radius: 16px;
+  background: #eff8e8;
+}
+
+.parent-pwa-status p { margin: 0; }
+.parent-pwa-status > div { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.parent-pwa-status button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 14px;
+  color: var(--bamboo-ink);
+  font: inherit;
+  font-weight: 850;
+  background: #fff;
+}
+
 .parent-settings,
 .parent-progress,
 .parent-recent,
@@ -2261,6 +2346,11 @@ h2 {
 @keyframes berry-grow {
   from { opacity: 0; transform: scale(0.2); }
   to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes coach-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
 }
 
 @keyframes handoff-pop {

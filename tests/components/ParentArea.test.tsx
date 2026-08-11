@@ -8,6 +8,7 @@ import { createDefaultAppData, type AppDataV1 } from '../../src/core/storage/sch
 import { loadAppData, saveAppData, type StorageAdapter } from '../../src/core/storage/store';
 import { ParentArea } from '../../src/features/parents/ParentArea';
 import { ParentGate } from '../../src/features/parents/ParentGate';
+import type { PwaRegistrar } from '../../src/core/pwa/registration';
 
 const STORAGE_KEY = 'qiqi-forest:v1';
 const appCss = readFileSync('src/app/app.css', 'utf8');
@@ -42,16 +43,23 @@ function Harness({
   initial = createDefaultAppData(),
   storage = new MemoryStorage(),
   warning,
+  pwaNotice,
 }: {
   initial?: AppDataV1;
   storage?: MemoryStorage;
   warning?: 'corrupt-data' | 'unsupported-version' | 'storage-unavailable';
+  pwaNotice?: {
+    kind: 'update-ready' | 'offline-ready' | 'error';
+    onUpdate?: () => void;
+    onDismiss: () => void;
+  };
 }) {
   const [data, setData] = useState(initial);
   return (
     <ParentArea
       data={data}
       initialWarning={warning}
+      pwaNotice={pwaNotice}
       storage={storage}
       onBack={() => undefined}
       onChange={setData}
@@ -282,6 +290,59 @@ describe('ParentGate', () => {
 });
 
 describe('parent settings and summaries', () => {
+  it('keeps update controls behind the parent gate and allows a deliberate update or dismissal', () => {
+    vi.useFakeTimers();
+    const onUpdate = vi.fn();
+    const onDismiss = vi.fn();
+    render(
+      <Harness
+        pwaNotice={{ kind: 'update-ready', onUpdate, onDismiss }}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
+    expect(screen.queryByText('有新的森林版本')).not.toBeInTheDocument();
+
+    holdGate();
+    expect(screen.getByText('有新的森林版本可以使用。')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '立即更新' }));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '稍後再說' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a registered update out of child routes and invokes it only from unlocked parent UI', () => {
+    vi.useFakeTimers();
+    const update = vi.fn(async () => undefined);
+    const registerPwa: PwaRegistrar = vi.fn((callbacks) => {
+      callbacks.onUpdateReady(update);
+      return () => undefined;
+    });
+    render(<App storage={new MemoryStorage()} registerPwa={registerPwa} />);
+
+    expect(screen.getByRole('heading', { name: '琪琪森林' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
+
+    holdGate();
+    fireEvent.click(screen.getByRole('button', { name: '立即更新' }));
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['offline-ready', '遊戲已準備好，沒有網路時也能繼續玩。'],
+    ['error', '離線功能目前無法準備，連上網路時仍可正常遊玩。'],
+  ] as const)('shows a friendly parent-only %s registration status', (kind, copy) => {
+    vi.useFakeTimers();
+    render(<Harness pwaNotice={{ kind, onDismiss: vi.fn() }} />);
+    expect(screen.queryByText(copy)).not.toBeInTheDocument();
+    holdGate();
+    expect(screen.getByText(copy)).toBeVisible();
+    expect(screen.queryByText(/Error|TypeError|service worker/i)).not.toBeInTheDocument();
+  });
+
   it('immutably applies and saves every setting exactly once with immediate UI feedback', () => {
     vi.useFakeTimers();
     const storage = new MemoryStorage();
