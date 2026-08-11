@@ -67,10 +67,6 @@ export function App({
           if (requested) return;
           requested = true;
           void update()
-            .then(() => setPwaNotice({
-              kind: 'update-prepared',
-              onDismiss: () => setPwaNotice(undefined),
-            }))
             .catch(() => setPwaNotice({
               kind: 'error',
               onDismiss: () => setPwaNotice(undefined),

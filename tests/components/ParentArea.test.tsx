@@ -312,11 +312,13 @@ describe('parent settings and summaries', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps a registered update out of child routes and invokes it only from unlocked parent UI', () => {
+  it('shows a prepared update only after the service worker completion callback', async () => {
     vi.useFakeTimers();
     const update = vi.fn(async () => undefined);
-    const registerPwa: PwaRegistrar = vi.fn((callbacks) => {
-      callbacks.onUpdateReady(update);
+    let registrationCallbacks: Parameters<PwaRegistrar>[0] | undefined;
+    const registerPwa: PwaRegistrar = vi.fn((lifecycle) => {
+      registrationCallbacks = lifecycle;
+      lifecycle.onUpdateReady(update);
       return () => undefined;
     });
     render(<App storage={new MemoryStorage()} registerPwa={registerPwa} />);
@@ -329,6 +331,15 @@ describe('parent settings and summaries', () => {
     holdGate();
     fireEvent.click(screen.getByRole('button', { name: '立即更新' }));
     expect(update).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByText('更新已準備好，下次開啟時生效。')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '立即更新' }));
+    expect(update).toHaveBeenCalledTimes(1);
+
+    act(() => { registrationCallbacks?.onUpdatePrepared(); });
+    expect(screen.getByText('更新已準備好，下次開啟時生效。')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
   });
 
   it.each([

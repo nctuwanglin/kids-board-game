@@ -65,12 +65,12 @@ it('reports played only after the latest utterance emits start', async () => {
   await expect(result).resolves.toEqual({ status: 'played' });
 });
 
-it('returns disabled and never speaks before the first pointer or key interaction', async () => {
+it('returns blocked and never speaks before the first pointer or key interaction', async () => {
   const synth = speech();
   const { dependencies } = ready(synth);
 
   await expect(playPrompt('choose-move', { ...dependencies, userInteracted: false }))
-    .resolves.toEqual({ status: 'disabled' });
+    .resolves.toEqual({ status: 'blocked' });
 
   expect(synth.cancel).not.toHaveBeenCalled();
   expect(synth.speak).not.toHaveBeenCalled();

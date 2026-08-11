@@ -43,3 +43,12 @@ Playwright was not requested or run because the external quota is unavailable, a
 - Review final GREEN: 24 files and 373/373 tests passed.
 - Re-ran `npm run generate:icons` and `npm run build`. Direct artifact assertions verified both public/dist PNG sizes, the Traditional Chinese standalone manifest, Workbox and navigation fallback, precached icons, and production main-bundle wiring for both `onNeedReload` and `onUpdatePrepared`.
 - `git diff --check` passed. Playwright was not requested or run, and no browser E2E result is claimed.
+
+## Review fix round 2/5
+
+- Kept parent voice-off as `disabled`, while reporting the temporary pre-interaction speech gate as `blocked`; both paths remain silent and are covered independently.
+- Removed the optimistic `update-prepared` transition from the updater promise. Only the service worker `onNeedReload` lifecycle callback can now establish the parent-only prepared status; a resolved updater alone leaves the status unprepared, and repeated update requests remain guarded.
+- Review RED evidence: the two new regressions failed against round 1 because pre-interaction returned `disabled` and a resolved updater immediately showed prepared copy.
+- Review focused GREEN: audio, PWA registration, and ParentArea/App integration passed 54/54 tests.
+- Review final GREEN: 24 files and 373/373 tests passed. Icon generation and the production PWA build also passed with a 10-entry precache and generated manifest/service-worker artifacts.
+- `git diff --check` passed. The existing real-browser quota boundary remains unchanged, so no fresh Playwright result is claimed.

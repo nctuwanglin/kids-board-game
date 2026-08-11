@@ -61,7 +61,7 @@ export async function playPrompt(
 ): Promise<{ status: AudioStatus }> {
   if (dependencies.enabled === false) return { status: 'disabled' };
   if (!(key in PROMPT_COPY)) return { status: 'missing' };
-  if (!dependencies.userInteracted) return { status: 'disabled' };
+  if (!dependencies.userInteracted) return { status: 'blocked' };
 
   const speech = dependencies.speechSynthesis ?? browserSpeech();
   const createUtterance = dependencies.createUtterance
