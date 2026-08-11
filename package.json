@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "preview": "vite preview",
     "build": "tsc -b && vite build",
     "generate:icons": "node scripts/generate-icons.mjs",
     "test": "vitest",
-    "test:e2e": "node scripts/run-playwright.mjs test"
+    "pretest:e2e": "npm run build",
+    "test:e2e": "node scripts/run-playwright.mjs test",
+    "test:e2e:list": "node scripts/run-playwright.mjs test --list"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
