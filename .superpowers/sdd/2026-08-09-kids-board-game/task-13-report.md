@@ -31,3 +31,15 @@
 ## E2E boundary
 
 Playwright was not requested or run because the external quota is unavailable, as directed in the task brief. No browser E2E result is claimed. Evidence is bounded to Vitest component/integration tests, the real icon generator, TypeScript/Vite production build, and direct inspection of generated PWA artifacts.
+
+## Review fix round 1/5
+
+- Reworked speech results around real browser events: `played` is returned only after the utterance starts, asynchronous errors and synchronous throws return `blocked`, pre-interaction remains `disabled`, and unavailable APIs/voices remain `missing`. Rapid replacement and explicit disposal now settle pending promises, remove listeners and timers, ignore stale events, and use an 8-second bounded fallback for engines that emit neither event.
+- Intercepted `vite-plugin-pwa`'s `onNeedReload` callback explicitly. A controller change now produces the parent-only `更新已準備好，下次開啟時生效。` status; no reload is requested. The parent update action is guarded so it invokes the updater once even under repeated clicks.
+- Paused rest-time accrual whenever the narrow Jungle notice replaces the playable board (`<336px`) or the local-player handoff overlay blocks interaction. The safe viewport hook supports `matchMedia`, resize fallback, the exact 335/336 boundary, non-Jungle compact play, and listener cleanup.
+- Made icon generation callable with an optional output directory. Pixel tests now generate into a disposable temporary directory and compare raw pixels against an independently embedded exact SVG, so tests never overwrite tracked production icons; normal generation still defaults to `public/icons`.
+- Review RED evidence: the new focused selection initially had 12 failures across audio lifecycle, PWA reload interception, prepared parent status, narrow/handoff timing, and hermetic icon generation.
+- Review focused GREEN: 7 files and 126/126 tests passed, including shared and Jungle GameScreen integration.
+- Review final GREEN: 24 files and 373/373 tests passed.
+- Re-ran `npm run generate:icons` and `npm run build`. Direct artifact assertions verified both public/dist PNG sizes, the Traditional Chinese standalone manifest, Workbox and navigation fallback, precached icons, and production main-bundle wiring for both `onNeedReload` and `onUpdatePrepared`.
+- `git diff --check` passed. Playwright was not requested or run, and no browser E2E result is claimed.

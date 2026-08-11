@@ -24,6 +24,15 @@ export type AudioStatus = 'played' | 'disabled' | 'missing' | 'blocked';
 
 type SpeechEngine = Pick<SpeechSynthesis, 'cancel' | 'getVoices' | 'speak'>;
 
+interface PendingPrompt {
+  readonly settle: (status: AudioStatus) => void;
+}
+
+const pendingPrompts = new WeakMap<SpeechEngine, PendingPrompt>();
+// Some engines neither start nor error after accepting an utterance. Bound the fallback so callers
+// never retain a promise forever while the visible coach copy remains available.
+const PROMPT_EVENT_TIMEOUT_MS = 8_000;
+
 export interface AudioDependencies {
   readonly enabled?: boolean;
   readonly userInteracted?: boolean;
@@ -52,23 +61,69 @@ export async function playPrompt(
 ): Promise<{ status: AudioStatus }> {
   if (dependencies.enabled === false) return { status: 'disabled' };
   if (!(key in PROMPT_COPY)) return { status: 'missing' };
-  if (!dependencies.userInteracted) return { status: 'blocked' };
+  if (!dependencies.userInteracted) return { status: 'disabled' };
 
   const speech = dependencies.speechSynthesis ?? browserSpeech();
   const createUtterance = dependencies.createUtterance
     ?? (typeof globalThis.SpeechSynthesisUtterance === 'undefined' ? undefined : browserUtterance);
   if (!speech || !createUtterance) return { status: 'missing' };
 
+  let utterance: SpeechSynthesisUtterance;
   try {
     const voice = traditionalChineseVoice(speech.getVoices());
     if (!voice) return { status: 'missing' };
-    const utterance = createUtterance(PROMPT_COPY[key]);
+    utterance = createUtterance(PROMPT_COPY[key]);
     utterance.lang = 'zh-TW';
     utterance.voice = voice;
-    speech.cancel();
-    speech.speak(utterance);
-    return { status: 'played' };
   } catch {
     return { status: 'blocked' };
+  }
+
+  pendingPrompts.get(speech)?.settle('blocked');
+  try {
+    speech.cancel();
+  } catch {
+    return { status: 'blocked' };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const onStart = () => settle('played');
+    const onError = () => settle('blocked');
+    const timeout = window.setTimeout(() => settle('blocked'), PROMPT_EVENT_TIMEOUT_MS);
+    const pending: PendingPrompt = {
+      settle: (status) => settle(status),
+    };
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      utterance.removeEventListener('start', onStart);
+      utterance.removeEventListener('error', onError);
+      if (pendingPrompts.get(speech) === pending) pendingPrompts.delete(speech);
+    };
+    function settle(status: AudioStatus) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ status });
+    }
+
+    try {
+      utterance.addEventListener('start', onStart);
+      utterance.addEventListener('error', onError);
+      pendingPrompts.set(speech, pending);
+      speech.speak(utterance);
+    } catch {
+      settle('blocked');
+    }
+  });
+}
+
+export function cancelPrompt(speech: SpeechEngine | undefined = browserSpeech()): void {
+  if (!speech) return;
+  pendingPrompts.get(speech)?.settle('blocked');
+  try {
+    speech.cancel();
+  } catch {
+    // Cancellation is best-effort; pending callers have already been settled safely.
   }
 }

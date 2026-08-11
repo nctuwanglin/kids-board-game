@@ -257,6 +257,8 @@ export function ParentArea({
           <section aria-label="離線與更新狀態" className="parent-pwa-status" role="status">
             <p>{pwaNotice.kind === 'update-ready'
               ? '有新的森林版本可以使用。'
+              : pwaNotice.kind === 'update-prepared'
+                ? '更新已準備好，下次開啟時生效。'
               : pwaNotice.kind === 'offline-ready'
                 ? '遊戲已準備好，沒有網路時也能繼續玩。'
                 : '離線功能目前無法準備，連上網路時仍可正常遊玩。'}</p>

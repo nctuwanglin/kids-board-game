@@ -41,7 +41,7 @@ import {
   type ChessPromotion,
 } from '../../games/chess/rules';
 import type { Square } from 'chess.js';
-import { PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
+import { cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
 import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
@@ -56,6 +56,31 @@ export interface GameScreenProps {
   onDataChange?: (data: AppDataV1) => void;
   onStorageUnavailable?: () => void;
   now?: () => number;
+}
+
+function useViewportAtMost(maxWidth: number): boolean {
+  const query = `(max-width: ${maxWidth}px)`;
+  const readMatch = () => {
+    if (typeof window === 'undefined') return false;
+    return typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : window.innerWidth <= maxWidth;
+  };
+  const [matches, setMatches] = useState(readMatch);
+
+  useEffect(() => {
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia(query) : undefined;
+    const update = () => setMatches(media ? media.matches : window.innerWidth <= maxWidth);
+    media?.addEventListener?.('change', update);
+    window.addEventListener('resize', update);
+    update();
+    return () => {
+      media?.removeEventListener?.('change', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [maxWidth, query]);
+
+  return matches;
 }
 
 let fallbackSessionSequence = 0;
@@ -365,9 +390,8 @@ export function GameScreen({
   const [shakeMarker, setShakeMarker] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showHandoff, setShowHandoff] = useState(false);
-  const [jungleTooNarrow, setJungleTooNarrow] = useState(
-    () => gameId === 'jungle' && typeof window !== 'undefined' && window.innerWidth < 336,
-  );
+  const viewportTooNarrowForJungle = useViewportAtMost(335);
+  const jungleTooNarrow = gameId === 'jungle' && viewportTooNarrowForJungle;
   const [compactCheckers, setCompactCheckers] = useState(
     () => gameId === 'checkers' && typeof window !== 'undefined' && window.innerWidth < 624,
   );
@@ -429,19 +453,14 @@ export function GameScreen({
     });
   }, [audioPrompt, currentSettings.voice]);
 
+  useEffect(() => () => cancelPrompt(), []);
+
   useEffect(() => {
     if (!openingLoad.reconciled || savedInitialReconciliation.current) return;
     savedInitialReconciliation.current = true;
     const result = saveAppData(storage, openingLoad.data);
     if (!result.ok) onStorageUnavailable?.();
   }, [onStorageUnavailable, openingLoad, storage]);
-
-  useEffect(() => {
-    if (gameId !== 'jungle') return undefined;
-    const updateWidth = () => setJungleTooNarrow(window.innerWidth < 336);
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, [gameId]);
 
   useEffect(() => {
     if (gameId !== 'checkers') return undefined;
@@ -821,7 +840,8 @@ export function GameScreen({
         </section>
       )}
       <RestReminder
-        active={!paused && session.result.status === 'playing'}
+        active={!paused && !jungleTooNarrow && !showHandoff
+          && session.result.status === 'playing'}
         minutes={currentSettings.restReminderMinutes}
         onTakeBreak={() => setPaused(true)}
       />

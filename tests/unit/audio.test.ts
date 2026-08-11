@@ -1,10 +1,15 @@
 import { PROMPT_COPY, playPrompt } from '../../src/core/audio/audio';
 
-class FakeUtterance {
+class FakeUtterance extends EventTarget {
   lang = '';
   voice: SpeechSynthesisVoice | null = null;
 
-  constructor(readonly text: string) {}
+  constructor(readonly text: string) {
+    super();
+  }
+
+  start() { this.dispatchEvent(new Event('start')); }
+  fail() { this.dispatchEvent(new Event('error')); }
 }
 
 const zhVoice = { lang: 'zh-TW', name: 'Taiwan voice' } as SpeechSynthesisVoice;
@@ -22,31 +27,50 @@ function speech(overrides: Partial<{
   };
 }
 
-const ready = (synth = speech()) => ({
-  enabled: true,
-  userInteracted: true,
-  speechSynthesis: synth,
-  createUtterance: (copy: string) => new FakeUtterance(copy) as SpeechSynthesisUtterance,
-});
+function ready(synth = speech()) {
+  const utterances: FakeUtterance[] = [];
+  return {
+    dependencies: {
+      enabled: true,
+      userInteracted: true,
+      speechSynthesis: synth,
+      createUtterance: (copy: string) => {
+        const utterance = new FakeUtterance(copy);
+        utterances.push(utterance);
+        return utterance as unknown as SpeechSynthesisUtterance;
+      },
+    },
+    utterances,
+  };
+}
 
-it('speaks fixed visible copy in zh-TW and cancels an obsolete prompt first', async () => {
+it('reports played only after the latest utterance emits start', async () => {
   const synth = speech();
+  const { dependencies, utterances } = ready(synth);
+  let settled = false;
 
-  await expect(playPrompt('choose-move', ready(synth))).resolves.toEqual({ status: 'played' });
+  const result = playPrompt('choose-move', dependencies);
+  void result.then(() => { settled = true; });
+  await Promise.resolve();
 
-  const utterance = vi.mocked(synth.speak).mock.calls[0]?.[0] as unknown as FakeUtterance;
+  expect(settled).toBe(false);
+  const utterance = utterances[0]!;
   expect(utterance.text).toBe(PROMPT_COPY['choose-move']);
   expect(utterance.lang).toBe('zh-TW');
   expect(utterance.voice).toBe(zhVoice);
   expect(vi.mocked(synth.cancel).mock.invocationCallOrder[0])
     .toBeLessThan(vi.mocked(synth.speak).mock.invocationCallOrder[0] ?? 0);
+
+  utterance.start();
+  await expect(result).resolves.toEqual({ status: 'played' });
 });
 
-it('never speaks before the first pointer or key interaction', async () => {
+it('returns disabled and never speaks before the first pointer or key interaction', async () => {
   const synth = speech();
+  const { dependencies } = ready(synth);
 
-  await expect(playPrompt('choose-move', { ...ready(synth), userInteracted: false }))
-    .resolves.toEqual({ status: 'blocked' });
+  await expect(playPrompt('choose-move', { ...dependencies, userInteracted: false }))
+    .resolves.toEqual({ status: 'disabled' });
 
   expect(synth.cancel).not.toHaveBeenCalled();
   expect(synth.speak).not.toHaveBeenCalled();
@@ -54,8 +78,9 @@ it('never speaks before the first pointer or key interaction', async () => {
 
 it('returns disabled without touching speech when parent voice is off', async () => {
   const synth = speech();
+  const { dependencies } = ready(synth);
 
-  await expect(playPrompt('choose-move', { ...ready(synth), enabled: false }))
+  await expect(playPrompt('choose-move', { ...dependencies, enabled: false }))
     .resolves.toEqual({ status: 'disabled' });
 
   expect(synth.cancel).not.toHaveBeenCalled();
@@ -63,37 +88,83 @@ it('returns disabled without touching speech when parent voice is off', async ()
 });
 
 it.each([
-  ['speech synthesis', { ...ready(), speechSynthesis: undefined }],
-  ['utterance constructor', { ...ready(), createUtterance: undefined }],
-  ['Traditional Chinese voice', { ...ready(speech({ getVoices: () => [] })) }],
-] as const)('returns missing when %s is unavailable', async (_label, dependencies) => {
-  await expect(playPrompt('choose-move', dependencies)).resolves.toEqual({ status: 'missing' });
-});
-
-it('returns missing for a prompt outside the fixed visible-copy map', async () => {
-  await expect(playPrompt('not-a-prompt' as 'choose-move', ready()))
+  ['speech synthesis', () => ({ ...ready().dependencies, speechSynthesis: undefined })],
+  ['utterance constructor', () => ({ ...ready().dependencies, createUtterance: undefined })],
+  ['Traditional Chinese voice', () => ready(speech({ getVoices: () => [] })).dependencies],
+] as const)('returns missing when %s is unavailable', async (_label, makeDependencies) => {
+  await expect(playPrompt('choose-move', makeDependencies()))
     .resolves.toEqual({ status: 'missing' });
 });
 
-it('returns blocked without throwing when browser playback is rejected', async () => {
+it('returns missing for a prompt outside the fixed visible-copy map', async () => {
+  await expect(playPrompt('not-a-prompt' as 'choose-move', ready().dependencies))
+    .resolves.toEqual({ status: 'missing' });
+});
+
+it('returns blocked without throwing when speak throws synchronously', async () => {
   const synth = speech({
     speak: () => { throw new DOMException('blocked', 'NotAllowedError'); },
   });
 
-  await expect(playPrompt('choose-move', ready(synth))).resolves.toEqual({ status: 'blocked' });
+  await expect(playPrompt('choose-move', ready(synth).dependencies))
+    .resolves.toEqual({ status: 'blocked' });
 });
 
-it('cancels rapid prompts so the second visible prompt is the latest speech', async () => {
+it('returns blocked when the utterance emits an asynchronous playback error', async () => {
+  const { dependencies, utterances } = ready();
+  const result = playPrompt('choose-move', dependencies);
+
+  utterances[0]!.fail();
+
+  await expect(result).resolves.toEqual({ status: 'blocked' });
+});
+
+it('settles a superseded prompt, ignores stale events, and only plays the latest start', async () => {
   const synth = speech();
-  const dependencies = ready(synth);
+  const { dependencies, utterances } = ready(synth);
 
-  await playPrompt('choose-move', dependencies);
-  await playPrompt('try-highlight', dependencies);
+  const first = playPrompt('choose-move', dependencies);
+  const second = playPrompt('try-highlight', dependencies);
 
+  await expect(first).resolves.toEqual({ status: 'blocked' });
+  utterances[0]!.start();
+  let secondSettled = false;
+  void second.then(() => { secondSettled = true; });
+  await Promise.resolve();
+  expect(secondSettled).toBe(false);
+
+  utterances[1]!.start();
+  await expect(second).resolves.toEqual({ status: 'played' });
   expect(synth.cancel).toHaveBeenCalledTimes(2);
-  expect(synth.speak).toHaveBeenCalledTimes(2);
-  const latest = vi.mocked(synth.speak).mock.calls[1]?.[0] as unknown as FakeUtterance;
-  expect(latest.text).toBe(PROMPT_COPY['try-highlight']);
-  expect(vi.mocked(synth.cancel).mock.invocationCallOrder[1])
-    .toBeLessThan(vi.mocked(synth.speak).mock.invocationCallOrder[1] ?? 0);
+});
+
+it('settles and cancels a pending utterance through the disposal API', async () => {
+  const synth = speech();
+  const { dependencies, utterances } = ready(synth);
+  const pending = playPrompt('choose-move', dependencies);
+  const audioModule = await import('../../src/core/audio/audio');
+  const cancelPrompt = (audioModule as unknown as {
+    cancelPrompt?: (speechSynthesis: typeof synth) => void;
+  }).cancelPrompt;
+
+  expect(cancelPrompt).toBeTypeOf('function');
+  cancelPrompt?.(synth);
+  await expect(pending).resolves.toEqual({ status: 'blocked' });
+  utterances[0]!.start();
+  expect(synth.cancel).toHaveBeenCalledTimes(2);
+});
+
+it('uses a bounded fallback when a browser never emits start or error', async () => {
+  vi.useFakeTimers();
+  const pending = playPrompt('choose-move', ready().dependencies);
+
+  await vi.advanceTimersByTimeAsync(7_999);
+  let settled = false;
+  void pending.then(() => { settled = true; });
+  await Promise.resolve();
+  expect(settled).toBe(false);
+
+  await vi.advanceTimersByTimeAsync(1);
+  await expect(pending).resolves.toEqual({ status: 'blocked' });
+  vi.useRealTimers();
 });

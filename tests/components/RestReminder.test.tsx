@@ -22,6 +22,11 @@ function game(settings = enabledSettings()) {
   );
 }
 
+function setWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  window.dispatchEvent(new Event('resize'));
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   setVisibility('visible');
@@ -30,6 +35,48 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   setVisibility('visible');
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+});
+
+it('does not count non-playable narrow Jungle time and starts at the 336px boundary', () => {
+  setWidth(335);
+  render(
+    <GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" />,
+  );
+
+  expect(screen.getByRole('status', { name: '需要較寬的畫面' })).toBeVisible();
+  act(() => { vi.advanceTimersByTime(1_800_000); });
+  expect(screen.queryByRole('dialog', { name: '休息提醒' })).not.toBeInTheDocument();
+
+  act(() => { setWidth(336); });
+  act(() => { vi.advanceTimersByTime(899_999); });
+  expect(screen.queryByRole('dialog', { name: '休息提醒' })).not.toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole('dialog', { name: '休息提醒' })).toBeVisible();
+});
+
+it('still counts compact playable games at 335px', () => {
+  setWidth(335);
+  render(game());
+
+  act(() => { vi.advanceTimersByTime(900_000); });
+
+  expect(screen.getByRole('dialog', { name: '休息提醒' })).toBeVisible();
+});
+
+it('does not count the noninteractive local handoff overlay', () => {
+  render(game());
+  act(() => { vi.advanceTimersByTime(899_000); });
+
+  fireEvent.click(screen.getAllByLabelText('可以走到這裡')[0]);
+  expect(screen.getByText('換你囉')).toBeVisible();
+  act(() => { vi.advanceTimersByTime(2_000); });
+  expect(screen.queryByRole('dialog', { name: '休息提醒' })).not.toBeInTheDocument();
+
+  act(() => { vi.advanceTimersByTime(999); });
+  expect(screen.queryByRole('dialog', { name: '休息提醒' })).not.toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole('dialog', { name: '休息提醒' })).toBeVisible();
 });
 
 it('appears at exactly 900000ms of active foreground play, never at 899999ms', () => {

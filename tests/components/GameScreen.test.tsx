@@ -58,10 +58,10 @@ it('keeps coaching visible, speaks only after interaction, and respects voice of
   const speak = vi.fn();
   const cancel = vi.fn();
   const voice = { lang: 'zh-TW', name: '測試語音' } as SpeechSynthesisVoice;
-  class Utterance {
+  class Utterance extends EventTarget {
     lang = '';
     voice: SpeechSynthesisVoice | null = null;
-    constructor(readonly text: string) {}
+    constructor(readonly text: string) { super(); }
   }
   Object.defineProperty(globalThis, 'speechSynthesis', {
     configurable: true,

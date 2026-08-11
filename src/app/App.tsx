@@ -61,14 +61,22 @@ export function App({
   useEffect(() => registerPwa({
     onUpdateReady: (update) => setPwaNotice({
       kind: 'update-ready',
-      onUpdate: () => {
-        void update()
-          .then(() => setPwaNotice(undefined))
-          .catch(() => setPwaNotice({
-            kind: 'error',
-            onDismiss: () => setPwaNotice(undefined),
-          }));
-      },
+      onUpdate: (() => {
+        let requested = false;
+        return () => {
+          if (requested) return;
+          requested = true;
+          void update()
+            .then(() => setPwaNotice({
+              kind: 'update-prepared',
+              onDismiss: () => setPwaNotice(undefined),
+            }))
+            .catch(() => setPwaNotice({
+              kind: 'error',
+              onDismiss: () => setPwaNotice(undefined),
+            }));
+        };
+      })(),
       onDismiss: () => setPwaNotice(undefined),
     }),
     onOfflineReady: () => setPwaNotice({
@@ -77,6 +85,10 @@ export function App({
     }),
     onError: () => setPwaNotice({
       kind: 'error',
+      onDismiss: () => setPwaNotice(undefined),
+    }),
+    onUpdatePrepared: () => setPwaNotice({
+      kind: 'update-prepared',
       onDismiss: () => setPwaNotice(undefined),
     }),
   }), [registerPwa]);

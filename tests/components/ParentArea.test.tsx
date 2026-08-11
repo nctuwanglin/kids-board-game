@@ -343,6 +343,19 @@ describe('parent settings and summaries', () => {
     expect(screen.queryByText(/Error|TypeError|service worker/i)).not.toBeInTheDocument();
   });
 
+  it('keeps the no-reload update-prepared status behind the parent gate', () => {
+    vi.useFakeTimers();
+    render(<Harness pwaNotice={{
+      kind: 'update-prepared',
+      onDismiss: vi.fn(),
+    } as never} />);
+
+    expect(screen.queryByText('更新已準備好，下次開啟時生效。')).not.toBeInTheDocument();
+    holdGate();
+    expect(screen.getByText('更新已準備好，下次開啟時生效。')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
+  });
+
   it('immutably applies and saves every setting exactly once with immediate UI feedback', () => {
     vi.useFakeTimers();
     const storage = new MemoryStorage();
