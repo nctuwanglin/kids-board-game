@@ -9,12 +9,11 @@ async function openLocalReversi(page: Page): Promise<Locator> {
   return page.getByRole('grid', { name: '黑白棋棋盤' });
 }
 
-async function boardSnapshot(board: Locator): Promise<readonly string[]> {
-  return board.getByRole('gridcell').evaluateAll((cells) => cells.map((cell) => {
-    const piece = cell.querySelector('.disc-black') ? 'black'
-      : cell.querySelector('.disc-white') ? 'white' : 'empty';
-    return `${cell.getAttribute('aria-label')}|${piece}|${cell.classList.contains('legal-cell')}`;
-  }));
+async function boardSnapshot(board: Locator): Promise<string> {
+  return board.getByRole('gridcell').evaluateAll((cells) => cells.map((cell) => (
+    cell.querySelector('.disc-black') ? 'B'
+      : cell.querySelector('.disc-white') ? 'W' : '.'
+  )).join(''));
 }
 
 async function unlockParentArea(page: Page): Promise<void> {
@@ -64,13 +63,13 @@ test('throwing browser storage warns parents while the in-memory game remains pl
   });
   await page.goto('/');
   const board = await openLocalReversi(page);
-  const initialPieces = await board.locator('.disc-black,.disc-white').count();
 
   await board.getByRole('gridcell', { name: '可以走到這裡' }).first().click();
   await expect(page.getByText('遊戲可以繼續，但目前無法保存。')).toBeVisible();
+  const firstFailedSave = await boardSnapshot(board);
   await expect(page.getByText('換你囉')).toBeHidden({ timeout: 3_000 });
   await board.getByRole('gridcell', { name: '可以走到這裡' }).first().click();
-  expect(await board.locator('.disc-black,.disc-white').count()).toBeGreaterThan(initialPieces);
+  expect(await boardSnapshot(board)).not.toBe(firstFailedSave);
 
   await page.getByRole('button', { name: /回森林地圖/ }).click();
   await page.getByRole('button', { name: '家長專區' }).click();

@@ -32,3 +32,12 @@
 - Therefore the 30 Playwright cases are statically validated acceptance specifications, not fresh browser PASS evidence. Historical browser results from earlier tasks are not counted as Task 14 verification.
 - The real five-child usability study remains a family testing activity and was not performed here.
 - The Task 14 release gate is **not complete** until the full Playwright suite passes in a permitted real-browser environment and at least four of five children meet the manual script threshold.
+
+## Final hardening round
+
+- Replaced the broad failed-storage E2E piece-count check with a stable 64-position `B`/`W`/`.` board snapshot. The case now captures the board immediately after the first failed save and requires the second legal in-memory move to change that exact state, preventing an initial-count false positive. The resume/reload case reuses the same position-only snapshot.
+- Verified the deferred Task 3 concern against the real recovery path: `Object.assign` with a parsed own `__proto__` key changed the `savedGames` dictionary prototype and exposed an inherited attacker value, while the V1 validated path retained reserved own keys.
+- Added supported-V1 and legacy-recovery regressions. Both require `__proto__`, `constructor`, and `prototype` saved-game keys to be dropped, the dictionary prototype and global `Object.prototype` to remain intact, and a normal `reversi:local-two-player:free` save to survive unchanged.
+- Storage TDD RED: focused storage had 2 expected failures, one for each load path. GREEN: 1 file and 14/14 tests passed.
+- Final full Vitest: 24 files and 375/375 tests passed. `npm run build` passed, including PWA production artifacts. `npm run test:e2e -- --list` repeated the build/type validation and statically discovered 30 tests in 7 files.
+- No local server or browser was started. The real-browser and five-child release gates remain open exactly as documented above.

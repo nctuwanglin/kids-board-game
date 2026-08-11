@@ -37,6 +37,7 @@ export interface AppDataV1 {
 }
 
 export const APP_DATA_VERSION = 1 as const;
+const RESERVED_DICTIONARY_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function createDefaultAppData(): AppDataV1 {
   return {
@@ -96,7 +97,7 @@ export function validateAppDataV1(value: unknown): AppDataV1 | undefined {
     progress,
     autoDifficulty,
     gameSummaries,
-    savedGames: { ...value.savedGames },
+    savedGames: safeSavedGames(value.savedGames),
     rewards: normalizedRewards,
   };
 }
@@ -146,8 +147,16 @@ function copyProgress(value: unknown, target: AppDataV1): void {
 }
 
 function copySavedGames(value: unknown, target: AppDataV1): void {
-  if (!isRecord(value)) return;
-  Object.assign(target.savedGames, value);
+  Object.assign(target.savedGames, safeSavedGames(value));
+}
+
+function safeSavedGames(value: unknown): Record<string, unknown> {
+  const savedGames: Record<string, unknown> = {};
+  if (!isRecord(value)) return savedGames;
+  for (const [key, savedGame] of Object.entries(value)) {
+    if (!RESERVED_DICTIONARY_KEYS.has(key)) savedGames[key] = savedGame;
+  }
+  return savedGames;
 }
 
 function copyAutoDifficulty(value: unknown, target: AppDataV1): void {

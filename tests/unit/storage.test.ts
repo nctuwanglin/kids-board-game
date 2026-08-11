@@ -176,6 +176,33 @@ describe('local app data storage', () => {
     expect(storage.raw()).toBe(JSON.stringify(source));
   });
 
+  it.each([
+    ['supported V1', 1, undefined],
+    ['legacy recovery', 2, 'unsupported-version'],
+  ] as const)('drops reserved saved-game keys from %s without changing the dictionary prototype', (
+    _label,
+    version,
+    warning,
+  ) => {
+    const source = makeAppData() as unknown as Record<string, unknown>;
+    source.version = version;
+    source.savedGames = JSON.parse(`{
+      "__proto__": { "polluted": true },
+      "constructor": { "polluted": true },
+      "prototype": { "polluted": true },
+      "reversi:local-two-player:free": { "board": "safe-save" }
+    }`);
+    const result = loadAppData(new MemoryStorage(JSON.stringify(source)));
+
+    expect(result.warning).toBe(warning);
+    expect(Object.getPrototypeOf(result.data.savedGames)).toBe(Object.prototype);
+    expect((result.data.savedGames as { polluted?: boolean }).polluted).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty('polluted');
+    expect(result.data.savedGames).toEqual({
+      'reversi:local-two-player:free': { board: 'safe-save' },
+    });
+  });
+
   it('migrates legacy V1 data that predates summaries and adaptive difficulty', () => {
     const legacy = makeAppData() as unknown as Record<string, unknown>;
     delete legacy.autoDifficulty;
