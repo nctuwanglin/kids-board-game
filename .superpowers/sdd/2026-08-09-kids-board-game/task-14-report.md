@@ -47,3 +47,11 @@
 - Split the two board contracts instead of sharing the simplified storage-failure snapshot. Reload/resume equality again records every cell's accessible label, `B`/`W`/empty piece state, and `legal-cell` state, so a restored board with the right piece placement but the wrong turn or legal destinations cannot pass. The 64-character position-only snapshot remains limited to proving consecutive in-memory moves during failed storage writes.
 - Focused static discovery found all 3 resume/offline cases. Full Vitest passed 24 files and 375/375 tests; `npm run build` passed; the full package-integrated static listing repeated the build/type check and found 30 tests in 7 files.
 - Verification remains bounded to Playwright static discovery; no local server or browser was started.
+
+## Real-browser execution — 2026-08-12
+
+- The first permitted Chromium run executed all 30 cases against the production preview: 26 passed and 4 failed. Three failures exposed 48×34 Reversi rows at every required viewport; one exposed Chromium resetting `navigator.onLine` to `true` after an offline service-worker reload.
+- Added explicit Reversi grid rows so every enabled 8×8 cell retains a 48×48 target. Added same-tab offline-event memory so the friendly offline notice survives an app-shell reload until a real `online` event clears it; unavailable session storage still falls back safely to in-memory status.
+- TDD evidence: the new app-shell reload component case failed before the network-state change, then the focused component suite passed 42/42. The original four browser failures then passed 4/4 in a single-worker Chromium rerun.
+- Final fresh verification: full Vitest passed 24 files and 376/376 tests. The production build generated the manifest, service worker, Workbox bundle, and 10-entry precache. Full Chromium acceptance passed 30/30 tests using three workers in 24.6 seconds.
+- The automated browser gate is now complete. The separate real five-child usability study remains open and still requires at least four of five children to meet the manual-script threshold.

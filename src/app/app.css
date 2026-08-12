@@ -913,6 +913,7 @@ h2 {
   width: min(100%, 540px);
   aspect-ratio: 1;
   grid-template-columns: repeat(var(--board-size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   overflow: hidden;
   border: var(--board-border-size) solid var(--bamboo-ink);
   border-radius: 12px;

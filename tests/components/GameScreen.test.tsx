@@ -54,6 +54,23 @@ it('shows a friendly offline status and removes it when connection returns', () 
   expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
 });
 
+it('remembers an offline event across an app-shell reload until connectivity returns', () => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  const firstLoad = render(<App storage={new MemoryStorage()} />);
+
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  fireEvent(window, new Event('offline'));
+  expect(screen.getByRole('status')).toHaveTextContent('已下載的遊戲仍可繼續玩');
+
+  firstLoad.unmount();
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  render(<App storage={new MemoryStorage()} />);
+  expect(screen.getByRole('status')).toHaveTextContent('已下載的遊戲仍可繼續玩');
+
+  fireEvent(window, new Event('online'));
+  expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
+});
+
 it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', () => {
   const speak = vi.fn();
   const cancel = vi.fn();

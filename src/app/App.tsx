@@ -21,6 +21,25 @@ import {
 } from '../core/pwa/registration';
 import './app.css';
 
+const OFFLINE_SESSION_KEY = 'qiqi-forest:offline';
+
+function hasRememberedOfflineEvent(): boolean {
+  try {
+    return sessionStorage.getItem(OFFLINE_SESSION_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function rememberOfflineEvent(offline: boolean): void {
+  try {
+    if (offline) sessionStorage.setItem(OFFLINE_SESSION_KEY, 'true');
+    else sessionStorage.removeItem(OFFLINE_SESSION_KEY);
+  } catch {
+    // Network status remains usable in memory when session storage is unavailable.
+  }
+}
+
 type Screen =
   | { page: 'map' }
   | { page: 'treehouse' }
@@ -43,13 +62,21 @@ export function App({
   const [initialLoad] = useState(() => loadAppData(appStorage));
   const [appData, setAppData] = useState(initialLoad.data);
   const [storageWarning, setStorageWarning] = useState(initialLoad.warning);
-  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [online, setOnline] = useState(() => (
+    navigator.onLine !== false && !hasRememberedOfflineEvent()
+  ));
   const [pwaNotice, setPwaNotice] = useState<PwaNotice>();
   const savedInitialReconciliation = useRef(false);
 
   useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
+    const goOnline = () => {
+      rememberOfflineEvent(false);
+      setOnline(true);
+    };
+    const goOffline = () => {
+      rememberOfflineEvent(true);
+      setOnline(false);
+    };
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     return () => {
