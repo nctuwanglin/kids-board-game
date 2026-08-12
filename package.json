@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/prepare-sites.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "test": "vitest",
     "pretest:e2e": "npm run build",
