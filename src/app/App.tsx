@@ -88,7 +88,7 @@ export function App({
   }, []);
 
   useEffect(() => {
-    if (online || navigator.onLine === false) return undefined;
+    if (navigator.onLine === false) return undefined;
     let active = true;
     let inFlight = false;
     let controller: AbortController | undefined;
@@ -111,7 +111,10 @@ export function App({
           setOnline(true);
         }
       } catch {
-        // Keep the offline notice while the network remains unreachable.
+        if (active && !requestController.signal.aborted) {
+          rememberOfflineEvent(true);
+          setOnline(false);
+        }
       } finally {
         window.clearTimeout(timeout);
         if (controller === requestController) controller = undefined;

@@ -54,6 +54,18 @@ it('shows a friendly offline status and removes it when connection returns', () 
   expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
 });
 
+it('shows offline status when the startup connectivity probe fails despite navigator reporting online', async () => {
+  const checkConnectivity = vi.fn().mockRejectedValue(new TypeError('offline'));
+  vi.stubGlobal('fetch', checkConnectivity);
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+
+  render(<App storage={new MemoryStorage()} />);
+
+  await waitFor(() => expect(checkConnectivity).toHaveBeenCalledTimes(1));
+  expect(screen.getByRole('status')).toHaveTextContent('已下載的遊戲仍可繼續玩');
+  vi.unstubAllGlobals();
+});
+
 it('clears remembered offline state after connectivity returns without an online event', async () => {
   vi.useFakeTimers();
   const checkConnectivity = vi.fn().mockRejectedValue(new TypeError('offline'));
