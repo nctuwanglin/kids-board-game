@@ -26,3 +26,11 @@ Only `src/app/App.tsx` and its component regression test changed. The Task 1 nav
 ## Concerns
 
 - No behavior concern identified. The full Chromium gate needs one uninterrupted rerun at the integrator level because the local runner session ended before it emitted a final summary.
+
+## Follow-up review correction
+
+- Reviewer verification found that the first fix left a two-second `setInterval` active after a successful online startup probe.
+- RED: the new `stops connectivity probes after a successful online startup check` test recorded its successful startup calls, advanced fake timers six seconds, and failed because the old interval added calls.
+- GREEN: probes now run on startup and after an `online` event; only failed or non-OK probes schedule the next attempt. A successful probe schedules nothing.
+- Focused Vitest passed 45/45. The production offline reload repeat command passed 5/5 after this correction.
+- A subsequent review caught that an active request aborted by the five-second timeout did not schedule a retry. The minimal timeout regression was RED at one call after advancing seven seconds; after the correction it was GREEN in focused Vitest 46/46. The offline Chromium repeat was rerun and passed 5/5.

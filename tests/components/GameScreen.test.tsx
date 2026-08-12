@@ -66,6 +66,22 @@ it('shows offline status when the startup connectivity probe fails despite navig
   vi.unstubAllGlobals();
 });
 
+it('stops connectivity probes after a successful online startup check', async () => {
+  vi.useFakeTimers();
+  const checkConnectivity = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal('fetch', checkConnectivity);
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+
+  render(<App storage={new MemoryStorage()} />);
+
+  await act(async () => { await Promise.resolve(); });
+  const startupCalls = checkConnectivity.mock.calls.length;
+  expect(startupCalls).toBeGreaterThan(0);
+  await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(startupCalls);
+  vi.unstubAllGlobals();
+});
+
 it('clears remembered offline state after connectivity returns without an online event', async () => {
   vi.useFakeTimers();
   const checkConnectivity = vi.fn().mockRejectedValue(new TypeError('offline'));
@@ -114,6 +130,27 @@ it('keeps one connectivity probe in flight and aborts it on unmount', async () =
   await vi.advanceTimersByTimeAsync(10_000);
   expect(checkConnectivity).toHaveBeenCalledTimes(1);
   sessionStorage.removeItem('qiqi-forest:offline');
+  vi.unstubAllGlobals();
+});
+
+it('retries a connectivity probe after its timeout', async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  const checkConnectivity = vi.fn((_url: string, options?: RequestInit) => new Promise<Response>(
+    (_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('timed out', 'AbortError'));
+      });
+    },
+  ));
+  vi.stubGlobal('fetch', checkConnectivity);
+
+  render(<App storage={new MemoryStorage()} />);
+
+  await act(async () => { await Promise.resolve(); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(7_000); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(2);
   vi.unstubAllGlobals();
 });
 

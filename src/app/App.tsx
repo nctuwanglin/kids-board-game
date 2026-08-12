@@ -67,6 +67,7 @@ export function App({
   const [online, setOnline] = useState(() => (
     navigator.onLine !== false && !hasRememberedOfflineEvent()
   ));
+  const [connectivityCheck, setConnectivityCheck] = useState(0);
   const [pwaNotice, setPwaNotice] = useState<PwaNotice>();
   const savedInitialReconciliation = useRef(false);
 
@@ -74,6 +75,7 @@ export function App({
     const goOnline = () => {
       rememberOfflineEvent(false);
       setOnline(true);
+      setConnectivityCheck((current) => current + 1);
     };
     const goOffline = () => {
       rememberOfflineEvent(true);
@@ -92,6 +94,12 @@ export function App({
     let active = true;
     let inFlight = false;
     let controller: AbortController | undefined;
+    let retryTimer: number | undefined;
+    const retryConnectivityCheck = () => {
+      retryTimer = window.setTimeout(() => {
+        if (active) setConnectivityCheck((current) => current + 1);
+      }, CONNECTIVITY_CHECK_INTERVAL_MS);
+    };
     const checkConnectivity = async () => {
       if (!active || inFlight) return;
       inFlight = true;
@@ -109,11 +117,16 @@ export function App({
         if (active && response.ok) {
           rememberOfflineEvent(false);
           setOnline(true);
+        } else if (active) {
+          retryConnectivityCheck();
         }
       } catch {
-        if (active && !requestController.signal.aborted) {
-          rememberOfflineEvent(true);
-          setOnline(false);
+        if (active) {
+          if (!requestController.signal.aborted) {
+            rememberOfflineEvent(true);
+            setOnline(false);
+          }
+          retryConnectivityCheck();
         }
       } finally {
         window.clearTimeout(timeout);
@@ -122,13 +135,12 @@ export function App({
       }
     };
     void checkConnectivity();
-    const interval = window.setInterval(checkConnectivity, CONNECTIVITY_CHECK_INTERVAL_MS);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      window.clearTimeout(retryTimer);
       controller?.abort();
     };
-  }, [online]);
+  }, [connectivityCheck]);
 
   useEffect(() => registerPwa({
     onUpdateReady: (update) => setPwaNotice({
