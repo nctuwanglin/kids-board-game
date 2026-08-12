@@ -105,11 +105,6 @@ export function ForestMap({
         })}
       </section>
 
-      <nav className="bottom-nav" aria-label="主要導覽">
-        <button type="button">地圖</button>
-        <button type="button" onClick={onOpenTreehouse}>寶物</button>
-        <button type="button" onClick={onOpenParentArea}>家長設定</button>
-      </nav>
     </main>
   );
 }

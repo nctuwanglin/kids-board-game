@@ -55,6 +55,9 @@ for (const viewport of [
   test(`${viewport.width}×${viewport.height} keeps the child flow square, reachable, and 48px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
+    await expect(page.getByRole('navigation', { name: '主要導覽' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /我的樹屋/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: '家長專區' })).toBeVisible();
     await expectResponsiveState(page, 'forest map');
 
     await page.getByRole('button', { name: /黑白竹谷/ }).click();

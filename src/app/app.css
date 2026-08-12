@@ -43,7 +43,7 @@ h2 {
 
 .forest-map {
   min-height: 100dvh;
-  padding: 24px 16px 88px;
+  padding: 24px 16px max(24px, env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #bfe9ff 0%, var(--forest-mist) 35%);
 }
 
@@ -230,32 +230,6 @@ h2 {
 .progress-dot--done {
   background: var(--sunshine);
   box-shadow: inset 0 0 0 2px #fff;
-}
-
-.bottom-nav {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 8px 16px env(safe-area-inset-bottom);
-  background: var(--forest-deep);
-}
-
-.bottom-nav button {
-  min-height: var(--touch-min);
-  border: 0;
-  border-radius: 16px;
-  color: #fff;
-  background: transparent;
-  cursor: pointer;
-}
-
-.bottom-nav button:first-child {
-  color: var(--forest-deep);
-  background: var(--sunshine);
 }
 
 .treehouse-screen {
@@ -2421,7 +2395,7 @@ h2 {
 
 @media (min-width: 640px) {
   .forest-map {
-    padding: 36px 28px 92px;
+    padding: 36px 28px max(24px, env(safe-area-inset-bottom));
   }
 
   .kingdom-grid {

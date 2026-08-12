@@ -27,6 +27,16 @@ it('opens the rabbit treehouse from a 48px map entry', async () => {
   expect(onOpenTreehouse).toHaveBeenCalledOnce();
 });
 
+it('uses only the top treehouse and parent entries without a duplicate bottom navigation', () => {
+  render(<ForestMap onSelect={() => undefined} />);
+
+  expect(screen.queryByRole('navigation', { name: '主要導覽' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /我的樹屋/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: '家長專區' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '寶物' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '家長設定' })).not.toBeInTheDocument();
+});
+
 it('shows a distinct picture signature for every kingdom', () => {
   render(<ForestMap onSelect={() => undefined} />);
 
