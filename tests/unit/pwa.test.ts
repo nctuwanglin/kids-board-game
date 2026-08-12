@@ -86,4 +86,9 @@ it('builds a production offline app shell from the tracked production icons', as
   const applicationBundle = await readFile(join('dist/assets', applicationAsset!), 'utf8');
   expect(applicationBundle)
     .toMatch(/onNeedReload:\(\)=>\{[^}]*onUpdatePrepared\(\)\}/);
+
+  expect(await readFile('dist/client/index.html', 'utf8')).toContain('<div id="root"></div>');
+  expect(JSON.parse(await readFile('dist/client/manifest.webmanifest', 'utf8')))
+    .toMatchObject({ short_name: '棋棋森林' });
+  expect(await readFile('dist/server/index.js', 'utf8')).toContain('env.ASSETS.fetch');
 }, 30_000);
