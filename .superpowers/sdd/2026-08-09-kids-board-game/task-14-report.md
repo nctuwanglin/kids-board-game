@@ -62,3 +62,9 @@
 - The probe runs only for the remembered-offline mismatch, stops immediately after recovery or unmount, and performs no cross-origin request. Session-storage access and failed network requests remain guarded.
 - RED evidence: the component case failed when recovery occurred without an `online` event, and the real Chromium case timed out with the stale banner after connectivity was restored. GREEN: focused component passed 42/42 and the full offline service-worker journey passed in Chromium, including post-recovery notice removal.
 - Final fresh verification after the review fix: full Vitest passed 24 files and 376/376 tests; the production PWA build passed; full Chromium acceptance passed 30/30 tests using three workers in 25.1 seconds.
+
+## Connectivity probe lifecycle fix
+
+- Bounded the recovery probe to one in-flight request. Each request has a five-second `AbortController` timeout; interval ticks are ignored while it is pending, and unmount/recovery cleanup aborts the active request and clears the interval.
+- RED evidence: a never-settling fetch was invoked three times in four seconds before the fix. GREEN: it remains one request, its signal is aborted on unmount, and no later timer creates another request.
+- Final fresh verification: full Vitest passed 24 files and 377/377 tests; the production PWA build passed; full Chromium acceptance passed 30/30 tests using three workers in 25.1 seconds.

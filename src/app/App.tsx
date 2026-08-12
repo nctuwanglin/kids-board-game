@@ -22,6 +22,8 @@ import {
 import './app.css';
 
 const OFFLINE_SESSION_KEY = 'qiqi-forest:offline';
+const CONNECTIVITY_CHECK_INTERVAL_MS = 2_000;
+const CONNECTIVITY_CHECK_TIMEOUT_MS = 5_000;
 
 function hasRememberedOfflineEvent(): boolean {
   try {
@@ -88,10 +90,21 @@ export function App({
   useEffect(() => {
     if (online || navigator.onLine === false) return undefined;
     let active = true;
+    let inFlight = false;
+    let controller: AbortController | undefined;
     const checkConnectivity = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      const requestController = new AbortController();
+      controller = requestController;
+      const timeout = window.setTimeout(
+        () => requestController.abort(),
+        CONNECTIVITY_CHECK_TIMEOUT_MS,
+      );
       try {
         const response = await fetch(`/manifest.webmanifest?online-check=${Date.now()}`, {
           cache: 'no-store',
+          signal: requestController.signal,
         });
         if (active && response.ok) {
           rememberOfflineEvent(false);
@@ -99,13 +112,18 @@ export function App({
         }
       } catch {
         // Keep the offline notice while the network remains unreachable.
+      } finally {
+        window.clearTimeout(timeout);
+        if (controller === requestController) controller = undefined;
+        inFlight = false;
       }
     };
     void checkConnectivity();
-    const interval = window.setInterval(checkConnectivity, 2_000);
+    const interval = window.setInterval(checkConnectivity, CONNECTIVITY_CHECK_INTERVAL_MS);
     return () => {
       active = false;
       window.clearInterval(interval);
+      controller?.abort();
     };
   }, [online]);
 

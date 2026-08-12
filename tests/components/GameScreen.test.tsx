@@ -76,6 +76,35 @@ it('clears remembered offline state after connectivity returns without an online
   vi.unstubAllGlobals();
 });
 
+it('keeps one connectivity probe in flight and aborts it on unmount', async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  sessionStorage.setItem('qiqi-forest:offline', 'true');
+  const signals: AbortSignal[] = [];
+  const checkConnectivity = vi.fn((_url: string, options?: RequestInit) => {
+    const signal = options?.signal;
+    if (signal) signals.push(signal);
+    return new Promise<Response>((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    });
+  });
+  vi.stubGlobal('fetch', checkConnectivity);
+
+  const view = render(<App storage={new MemoryStorage()} />);
+  await act(async () => { await Promise.resolve(); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(4_000); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(1);
+
+  view.unmount();
+  expect(signals).toHaveLength(1);
+  expect(signals[0]?.aborted).toBe(true);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(checkConnectivity).toHaveBeenCalledTimes(1);
+  sessionStorage.removeItem('qiqi-forest:offline');
+  vi.unstubAllGlobals();
+});
+
 it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', () => {
   const speak = vi.fn();
   const cancel = vi.fn();
