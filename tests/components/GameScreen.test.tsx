@@ -82,6 +82,22 @@ it('stops connectivity probes after a successful online startup check', async ()
   vi.unstubAllGlobals();
 });
 
+it('retries a non-OK connectivity response', async () => {
+  vi.useFakeTimers();
+  const checkConnectivity = vi.fn().mockResolvedValue({ ok: false });
+  vi.stubGlobal('fetch', checkConnectivity);
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+
+  render(<App storage={new MemoryStorage()} />);
+
+  await act(async () => { await Promise.resolve(); });
+  const startupCalls = checkConnectivity.mock.calls.length;
+  expect(startupCalls).toBeGreaterThan(0);
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  expect(checkConnectivity).toHaveBeenCalledTimes(startupCalls + 1);
+  vi.unstubAllGlobals();
+});
+
 it('clears remembered offline state after connectivity returns without an online event', async () => {
   vi.useFakeTimers();
   const checkConnectivity = vi.fn().mockRejectedValue(new TypeError('offline'));
