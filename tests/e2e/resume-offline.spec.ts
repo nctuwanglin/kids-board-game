@@ -59,12 +59,15 @@ test('a controlled production app shell reloads offline after an online load', a
   await context.setOffline(true);
   try {
     expect(await page.evaluate(() => navigator.onLine), 'browser reports offline before reload').toBe(false);
+    await expect(page.getByRole('status')).toContainText('目前沒有網路，已下載的遊戲仍可繼續玩。');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: '琪琪森林' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('目前沒有網路，已下載的遊戲仍可繼續玩。');
   } finally {
     await context.setOffline(false);
   }
+  await expect(page.getByText('目前沒有網路，已下載的遊戲仍可繼續玩。'))
+    .toBeHidden({ timeout: 8_000 });
 });
 
 test('throwing browser storage warns parents while the in-memory game remains playable', async ({ page }) => {

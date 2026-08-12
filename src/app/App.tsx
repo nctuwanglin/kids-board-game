@@ -85,6 +85,30 @@ export function App({
     };
   }, []);
 
+  useEffect(() => {
+    if (online || navigator.onLine === false) return undefined;
+    let active = true;
+    const checkConnectivity = async () => {
+      try {
+        const response = await fetch(`/manifest.webmanifest?online-check=${Date.now()}`, {
+          cache: 'no-store',
+        });
+        if (active && response.ok) {
+          rememberOfflineEvent(false);
+          setOnline(true);
+        }
+      } catch {
+        // Keep the offline notice while the network remains unreachable.
+      }
+    };
+    void checkConnectivity();
+    const interval = window.setInterval(checkConnectivity, 2_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [online]);
+
   useEffect(() => registerPwa({
     onUpdateReady: (update) => setPwaNotice({
       kind: 'update-ready',

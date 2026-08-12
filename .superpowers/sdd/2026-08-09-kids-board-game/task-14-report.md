@@ -55,3 +55,10 @@
 - TDD evidence: the new app-shell reload component case failed before the network-state change, then the focused component suite passed 42/42. The original four browser failures then passed 4/4 in a single-worker Chromium rerun.
 - Final fresh verification: full Vitest passed 24 files and 376/376 tests. The production build generated the manifest, service worker, Workbox bundle, and 10-entry precache. Full Chromium acceptance passed 30/30 tests using three workers in 24.6 seconds.
 - The automated browser gate is now complete. The separate real five-child usability study remains open and still requires at least four of five children to meet the manual-script threshold.
+
+## Real-browser review fix
+
+- Closed the stale offline-marker edge case identified in review. While a remembered offline state is active and Chromium reports `navigator.onLine === true`, the app now checks a cache-busted same-origin manifest URL every two seconds. A successful non-cached response clears the marker and notice even when Chromium emits no `online` event; failed requests keep the offline notice visible.
+- The probe runs only for the remembered-offline mismatch, stops immediately after recovery or unmount, and performs no cross-origin request. Session-storage access and failed network requests remain guarded.
+- RED evidence: the component case failed when recovery occurred without an `online` event, and the real Chromium case timed out with the stale banner after connectivity was restored. GREEN: focused component passed 42/42 and the full offline service-worker journey passed in Chromium, including post-recovery notice removal.
+- Final fresh verification after the review fix: full Vitest passed 24 files and 376/376 tests; the production PWA build passed; full Chromium acceptance passed 30/30 tests using three workers in 25.1 seconds.

@@ -54,7 +54,10 @@ it('shows a friendly offline status and removes it when connection returns', () 
   expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
 });
 
-it('remembers an offline event across an app-shell reload until connectivity returns', () => {
+it('clears remembered offline state after connectivity returns without an online event', async () => {
+  vi.useFakeTimers();
+  const checkConnectivity = vi.fn().mockRejectedValue(new TypeError('offline'));
+  vi.stubGlobal('fetch', checkConnectivity);
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   const firstLoad = render(<App storage={new MemoryStorage()} />);
 
@@ -67,8 +70,10 @@ it('remembers an offline event across an app-shell reload until connectivity ret
   render(<App storage={new MemoryStorage()} />);
   expect(screen.getByRole('status')).toHaveTextContent('已下載的遊戲仍可繼續玩');
 
-  fireEvent(window, new Event('online'));
+  checkConnectivity.mockResolvedValue({ ok: true });
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
   expect(screen.queryByText(/已下載的遊戲仍可繼續玩/)).not.toBeInTheDocument();
+  vi.unstubAllGlobals();
 });
 
 it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', () => {
