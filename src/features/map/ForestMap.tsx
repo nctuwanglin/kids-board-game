@@ -12,6 +12,8 @@ type ForestMapProps = {
 
 function KingdomSignature({ gameId }: { gameId: GameId }) {
   switch (gameId) {
+    case 'grape':
+      return <span aria-label="葡萄棋圖案" className="kingdom-signature" role="img">🍇</span>;
     case 'xiangqi':
       return (
         <span aria-label="象棋棋子圖案" className="kingdom-signature kingdom-signature--xiangqi" role="img">
@@ -71,7 +73,7 @@ export function ForestMap({
         <span><strong>家長專區</strong><small>查看進度與設定</small></span>
       </button>
 
-      <section className="kingdom-grid" aria-label="五個棋盤王國">
+      <section className="kingdom-grid" aria-label="六個棋盤王國">
         {GAME_CATALOG.map((game) => {
           const completedMilestones = Math.min(3, getCompletedLessons(data, game.id).length);
           return (

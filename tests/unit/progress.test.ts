@@ -11,7 +11,8 @@ describe('lesson progress', () => {
   it('keeps all five kingdoms open while unlocking only the first lesson in each game', () => {
     const data = createDefaultAppData();
 
-    expect(getOpenGames(data)).toEqual(['xiangqi', 'chess', 'checkers', 'jungle', 'reversi']);
+    expect(getOpenGames(data)).toEqual(['xiangqi', 'chess', 'checkers', 'jungle', 'reversi', 'grape']);
+    expect(getUnlockedLessons(data, 'grape')).toEqual(['grape-pieces']);
     expect(getUnlockedLessons(data, 'reversi')).toEqual(['reversi-pieces']);
     expect(getUnlockedLessons(data, 'xiangqi')).toEqual(['xiangqi-pieces']);
   });

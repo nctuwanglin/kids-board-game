@@ -302,7 +302,7 @@ function isNpcDifficulty(value: unknown): value is NpcDifficulty {
 
 function isGameId(value: unknown): value is GameId {
   return value === 'xiangqi' || value === 'chess' || value === 'checkers'
-    || value === 'jungle' || value === 'reversi';
+    || value === 'jungle' || value === 'reversi' || value === 'grape';
 }
 
 function isGameMode(value: unknown): value is GameMode {

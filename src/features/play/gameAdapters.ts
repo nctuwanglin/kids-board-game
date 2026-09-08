@@ -1,4 +1,5 @@
 import type { GameSession } from '../../core/game/session';
+import { grapeRules, isGrapeMove, evaluateGrape, type GrapeState, type GrapeMove } from '../../games/grape/rules';
 import type { GameId, GameRules, Player, Position } from '../../core/game/types';
 import type {
   ChessLesson, CheckersLesson, JungleLesson, ReversiLesson, XiangqiLesson,
@@ -60,7 +61,7 @@ export interface PlayLesson {
 }
 
 export interface GameAdapter {
-  readonly id: Extract<GameId, 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi'>;
+  readonly id: GameId;
   readonly rules: GameRules<unknown, unknown>;
   readonly lessons: readonly PlayLesson[];
   readonly evaluate: (state: unknown, perspective: Player) => number;
@@ -147,7 +148,7 @@ function stateGuard<S, M>(rules: GameRules<S, M>, value: unknown): value is S {
 }
 
 function makeStateRequirement<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
+  id: GameId,
   rules: GameRules<S, M>,
 ): (state: unknown) => S {
   return (state) => {
@@ -157,7 +158,7 @@ function makeStateRequirement<S, M>(
 }
 
 function eraseRules<S, M>(
-  id: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
+  id: GameId,
   rules: GameRules<S, M>,
   requireState: (state: unknown) => S,
   isMove: (value: unknown) => value is M,
@@ -185,6 +186,7 @@ function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: str
 }
 
 const requireReversiState = makeStateRequirement('reversi', reversiRules);
+const requireGrapeState = makeStateRequirement('grape', grapeRules);
 const requireJungleState = makeStateRequirement('jungle', jungleRules);
 const requireCheckersState = makeStateRequirement('checkers', checkersRules);
 const requireChessState = makeStateRequirement('chess', chessRules);
@@ -615,11 +617,37 @@ const PIECE_TYPES: readonly XiangqiPieceType[] = [
 ];
 
 export function gameAdapterFor(
-  gameId: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi',
+  gameId: GameId,
 ): GameAdapter {
+  if (gameId === 'grape') return grapeAdapter;
   if (gameId === 'xiangqi') return xiangqiAdapter;
   if (gameId === 'chess') return chessAdapter;
   if (gameId === 'jungle') return jungleAdapter;
   if (gameId === 'checkers') return checkersAdapter;
   return reversiAdapter;
 }
+
+const grapeAdapter: GameAdapter = {
+  id: 'grape',
+  rules: eraseRules<GrapeState, GrapeMove>('grape', grapeRules, requireGrapeState, isGrapeMove),
+  lessons: asLessons(LESSONS.grape),
+  evaluate: (state, player) => evaluateGrape(requireGrapeState(state), player),
+  title: '葡萄小園棋局', boardLabel: '葡萄棋棋盤', boardClassName: 'grape-board',
+  rows: () => 5, cols: () => 5, requiresSelection: false,
+  freeMessage: '點選 1～3 顆相連成直線的葡萄，再摘下來。最後一顆要留心喔！',
+  legalMessage: '橫線、直線、斜線都可以，中間不能有空位。',
+  illegalMessage: '一次摘 1～3 顆，要相連成一直線喔。',
+  lessonControlLabel: '聽聽摘葡萄的規則', lessonControlGlyph: '🍇',
+  lessonVoice: {
+    'lesson.grape.pieces': '點選一顆葡萄，再按摘下葡萄。',
+    'lesson.grape.line': '找三顆相連成一直線的葡萄，一起摘下來。',
+    'lesson.grape.mini': '輪流摘葡萄，記得摘到最後一顆的人輸。',
+    'lesson.grape.full': '從十五顆葡萄開始，和夥伴完成一局。',
+  },
+  turnLabel: player => player === 'first' ? '一號小棋手輪到你' : '二號小棋手輪到你',
+  stateFitsLesson: (state, lesson) => {
+    const candidate = requireGrapeState(state);
+    return !lesson || candidate.remaining.every(i => requireGrapeState(lesson.initialState).remaining.includes(i));
+  },
+  cells: () => [], moveAt: () => undefined,
+};

@@ -450,7 +450,7 @@ describe('parent settings and summaries', () => {
     holdGate();
 
     const progress = screen.getByRole('region', { name: '各棋種學習進度' });
-    expect(within(progress).getAllByRole('article')).toHaveLength(5);
+    expect(within(progress).getAllByRole('article')).toHaveLength(6);
     expect(within(progress).getByText('西洋棋：完成 2／4 階段')).toBeVisible();
     expect(within(progress).getByText('黑白棋：完成 1／4 階段')).toBeVisible();
     expect(within(progress).getByText('認識小兵、城堡、騎士、主教、皇后和國王')).toBeVisible();
@@ -545,7 +545,7 @@ describe('parent settings and summaries', () => {
     vi.useFakeTimers();
     render(<Harness />);
     holdGate();
-    expect(screen.getAllByText('還沒有完成的課程概念。')).toHaveLength(5);
+    expect(screen.getAllByText('還沒有完成的課程概念。')).toHaveLength(6);
     expect(screen.getByText('還沒有完成的棋局。')).toBeVisible();
     expect(screen.getByText('還沒有取得故事貼紙。')).toBeVisible();
   });

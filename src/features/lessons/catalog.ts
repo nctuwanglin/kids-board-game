@@ -1,4 +1,5 @@
 import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
+import { grapeRules, type GrapeState, type GrapeMove } from '../../games/grape/rules';
 import {
   chessPieceAt,
   chessRules,
@@ -80,7 +81,16 @@ export type XiangqiLessonId =
   | 'xiangqi-full';
 
 export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId | ChessLessonId
-  | XiangqiLessonId;
+  | XiangqiLessonId | GrapeLessonId;
+
+export type GrapeLessonId = 'grape-pieces' | 'grape-line' | 'grape-mini' | 'grape-full';
+interface GrapeLesson {
+  id: GrapeLessonId; initialState: GrapeState; goal: string; voiceKey: string;
+  activity: { title: string; detail: string; pictogram: string; cueLabel: string };
+  successPredicate: (state: GrapeState) => boolean;
+  successMovePredicate: (before: GrapeState, move: GrapeMove, after: GrapeState) => boolean;
+  nextLessonId?: GrapeLessonId;
+}
 
 export interface XiangqiLesson {
   readonly id: XiangqiLessonId;
@@ -622,7 +632,32 @@ const xiangqiLessons: readonly XiangqiLesson[] = [
   },
 ] as const;
 
+const grapeLessons: readonly GrapeLesson[] = [
+  { id: 'grape-pieces', initialState: grapeRules.initialState(), goal: '自己摘下 1 顆葡萄',
+    voiceKey: 'lesson.grape.pieces',
+    activity: { title: '葡萄數數站', detail: '認識葡萄，練習摘一顆', pictogram: '🍇 1', cueLabel: '一顆葡萄圖' },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => before.turn === 'first' && move.take.length === 1 && after.remaining.length === before.remaining.length - 1,
+    nextLessonId: 'grape-line' },
+  { id: 'grape-line', initialState: grapeRules.initialState(), goal: '一次摘下相連成直線的 3 顆葡萄',
+    voiceKey: 'lesson.grape.line',
+    activity: { title: '直線葡萄小教室', detail: '找出相連的三顆葡萄', pictogram: '● ● ●', cueLabel: '三顆直線葡萄圖' },
+    successPredicate: () => false,
+    successMovePredicate: (before, move, after) => before.turn === 'first' && move.take.length === 3 && after.remaining.length === before.remaining.length - 3,
+    nextLessonId: 'grape-mini' },
+  { id: 'grape-mini', initialState: { remaining: [0, 1, 2, 5, 6, 9], turn: 'first' }, goal: '完成 6 顆葡萄迷你局',
+    voiceKey: 'lesson.grape.mini',
+    activity: { title: '六顆葡萄迷你局', detail: '練習把最後一顆留給對方', pictogram: '🍇 6', cueLabel: '六顆葡萄圖' },
+    successPredicate: () => false, successMovePredicate: (_before, _move, after) => after.remaining.length === 0,
+    nextLessonId: 'grape-full' },
+  { id: 'grape-full', initialState: grapeRules.initialState(), goal: '完成 15 顆葡萄完整對局',
+    voiceKey: 'lesson.grape.full',
+    activity: { title: '葡萄棋完整對局課', detail: '和夥伴輪流摘完一串葡萄', pictogram: '🍇 15', cueLabel: '十五顆葡萄圖' },
+    successPredicate: () => false, successMovePredicate: (_before, _move, after) => after.remaining.length === 0 },
+];
+
 export const LESSONS = {
+  grape: grapeLessons,
   xiangqi: xiangqiLessons,
   chess: chessLessons,
   reversi: reversiLessons,

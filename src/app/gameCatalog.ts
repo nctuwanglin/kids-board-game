@@ -12,4 +12,5 @@ export const GAME_CATALOG: readonly {
   { id: 'checkers', name: '彩虹池塘', gameName: '跳棋', guide: '青蛙', icon: '🐸' },
   { id: 'jungle', name: '勇者草原', gameName: '鬥獸棋', guide: '獅子', icon: '🦁' },
   { id: 'reversi', name: '黑白竹谷', gameName: '黑白棋', guide: '熊貓', icon: '🐼' },
+  { id: 'grape', name: '葡萄小園', gameName: '葡萄棋', guide: '小兔子', icon: '🍇' },
 ] as const;

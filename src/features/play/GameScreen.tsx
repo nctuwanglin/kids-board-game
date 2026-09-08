@@ -31,6 +31,8 @@ import {
   type RewardEvent,
 } from '../rewards/rewards';
 import { BoardView } from './BoardView';
+import { GrapeBoard } from './GrapeBoard';
+import { grapeRules } from '../../games/grape/rules';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
 import { CompactXiangqiView } from './CompactXiangqiView';
@@ -45,7 +47,7 @@ import { cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../cor
 import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
+  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi' | 'grape';
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
@@ -175,6 +177,7 @@ function legalPromptFor(
   adapter: GameAdapter,
   player: ReturnType<GameAdapter['rules']['currentPlayer']>,
 ): PromptKey {
+  if (adapter.id === 'grape') return 'grape-legal';
   if (adapter.id === 'jungle') return 'jungle-legal';
   if (adapter.id === 'checkers') return player === 'first'
     ? 'checkers-red-legal' : 'checkers-blue-legal';
@@ -186,6 +189,7 @@ function legalPromptFor(
 }
 
 function illegalPromptFor(adapter: GameAdapter): PromptKey {
+  if (adapter.id === 'grape') return 'grape-illegal';
   if (adapter.id === 'jungle') return 'jungle-illegal';
   if (adapter.id === 'checkers') return 'checkers-illegal';
   if (adapter.id === 'chess') return 'chess-illegal';
@@ -572,6 +576,7 @@ export function GameScreen({
   };
 
   const completeMove = (move: unknown) => {
+    if (gameFinished || paused || npcOwnsTurn || showHandoff) return;
     const result = playMove(session, move);
     if (!result.accepted) {
       rejectMove();
@@ -731,7 +736,12 @@ export function GameScreen({
           )}
         </section>
         <section className="board-panel" aria-label="棋盤區">
-          {jungleTooNarrow ? (
+          {gameId === 'grape' ? (
+            <GrapeBoard key={`${sessionId}:${JSON.stringify(session.state)}:${session.history.length}`}
+              state={grapeRules.deserialize(session.state)}
+              disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
+              rotated={boardRotated} hintCount={sessionHintCount} onMove={completeMove} />
+          ) : jungleTooNarrow ? (
             <div aria-label="需要較寬的畫面" className="width-notice" role="status">
               <span aria-label="轉動畫面的小兔子" role="img">🐰↻</span>
               <strong>請把裝置轉成橫向</strong>
@@ -814,7 +824,9 @@ export function GameScreen({
           </span>
           <strong>{session.result.status === 'draw'
             ? '這局平手'
-            : `${adapter.id === 'jungle'
+            : `${adapter.id === 'grape'
+              ? session.result.winner === 'first' ? '一號小棋手' : '二號小棋手'
+              : adapter.id === 'jungle'
               ? session.result.winner === 'first' ? '綠方' : '金方'
               : adapter.id === 'checkers'
                 ? session.result.winner === 'first' ? '紅方' : '藍方'

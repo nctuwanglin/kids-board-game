@@ -49,7 +49,7 @@ type Screen =
   | { page: 'mode'; gameId: GameId }
   | {
     page: 'play';
-    gameId: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi';
+    gameId: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi' | 'grape';
     mode: GameMode;
     difficulty: NpcDifficulty;
     lessonId?: GameLessonId;
@@ -260,7 +260,7 @@ export function App({
 
   if (screen.gameId !== 'reversi' && screen.gameId !== 'jungle'
     && screen.gameId !== 'checkers' && screen.gameId !== 'chess'
-    && screen.gameId !== 'xiangqi') {
+    && screen.gameId !== 'xiangqi' && screen.gameId !== 'grape') {
     const kingdom = GAME_CATALOG.find(({ id }) => id === screen.gameId);
     if (!kingdom) return withNetworkStatus(null);
     return withNetworkStatus(
@@ -288,7 +288,7 @@ export function App({
     <ModePicker
       data={appData}
       gameId={screen.gameId}
-      gameName={screen.gameId === 'reversi' ? '黑白棋'
+      gameName={screen.gameId === 'grape' ? '葡萄棋' : screen.gameId === 'reversi' ? '黑白棋'
         : screen.gameId === 'jungle' ? '鬥獸棋'
           : screen.gameId === 'chess' ? '西洋棋'
             : screen.gameId === 'xiangqi' ? '象棋' : '跳棋'}

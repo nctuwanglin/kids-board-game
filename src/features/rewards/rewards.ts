@@ -15,6 +15,11 @@ export interface StoryReward {
 }
 
 export const REWARD_CATALOG: readonly StoryReward[] = [
+  { id: 'grape-first', name: '第一顆葡萄', pictogram: '🍇', source: '完成葡萄數數站', kingdom: 'grape' },
+  { id: 'grape-line', name: '直線小星星', pictogram: '✨', source: '完成直線葡萄小教室', kingdom: 'grape' },
+  { id: 'grape-basket', name: '葡萄小籃', pictogram: '🧺', source: '完成六顆葡萄迷你局', kingdom: 'grape' },
+  { id: 'grape-garden', name: '豐收小園', pictogram: '🌿', source: '完成葡萄棋完整對局課', kingdom: 'grape' },
+  { id: 'grape-rabbit', name: '葡萄小園嚮導', pictogram: '🐰', source: '完成葡萄小園四堂課', kingdom: 'grape' },
   { id: 'bamboo-general', name: '竹林小將', pictogram: '🎋', source: '完成七子竹林認識站', kingdom: 'xiangqi' },
   { id: 'horse-trail', name: '小馬足跡', pictogram: '🐴', source: '完成車馬炮走法小教室', kingdom: 'xiangqi' },
   { id: 'guardian-lantern', name: '守護燈籠', pictogram: '🏮', source: '完成護帥迷你棋局', kingdom: 'xiangqi' },
@@ -47,6 +52,10 @@ export const REWARD_CATALOG: readonly StoryReward[] = [
 const KNOWN_REWARD_IDS = new Set(REWARD_CATALOG.map(({ id }) => id));
 
 const LESSON_REWARDS: Readonly<Record<GameLessonId, string>> = {
+  'grape-pieces': 'grape-first',
+  'grape-line': 'grape-line',
+  'grape-mini': 'grape-basket',
+  'grape-full': 'grape-garden',
   'xiangqi-pieces': 'bamboo-general',
   'xiangqi-moves': 'horse-trail',
   'xiangqi-mini': 'guardian-lantern',
@@ -70,6 +79,7 @@ const LESSON_REWARDS: Readonly<Record<GameLessonId, string>> = {
 };
 
 const KINGDOM_REWARDS: Readonly<Record<GameId, string>> = {
+  grape: 'grape-rabbit',
   xiangqi: 'elephant-scroll',
   chess: 'owl-tower',
   checkers: 'frog-rainbow',

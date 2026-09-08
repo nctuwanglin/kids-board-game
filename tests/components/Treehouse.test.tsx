@@ -77,7 +77,7 @@ it('offers every unlocked sticker as a 48px accessible button with its source', 
   const acorn = screen.getByRole('button', { name: '耐心橡果，第一次耐心完成棋局' });
   expect(leaf).toHaveAttribute('data-target-size', '48px');
   expect(acorn).toHaveAttribute('data-target-size', '48px');
-  expect(screen.getByText('已收集 2／27 張')).toBeVisible();
+  expect(screen.getByText('已收集 2／32 張')).toBeVisible();
 });
 
 it('places the selected sticker from pointer coordinates normalized to the treehouse zone', async () => {
@@ -173,7 +173,7 @@ it('silently reconciles legacy progress and summaries once before opening the pr
   render(<App storage={storage} />);
   await user.click(screen.getByRole('button', { name: /我的樹屋/ }));
   expect(storage.setCalls).toBe(2);
-  expect(screen.getByText('已收集 2／27 張')).toBeVisible();
+  expect(screen.getByText('已收集 2／32 張')).toBeVisible();
   expect(screen.queryByRole('button', { name: '關閉貼紙提示' })).not.toBeInTheDocument();
 });
 
