@@ -1,5 +1,5 @@
 export type Player = 'first' | 'second';
-export type GameId = 'xiangqi' | 'chess' | 'checkers' | 'jungle' | 'reversi' | 'grape';
+export type GameId = 'xiangqi' | 'chess' | 'checkers' | 'jungle' | 'reversi' | 'grape' | 'morris';
 export type Position = { row: number; col: number };
 export type GameResult = { status: 'playing' | 'win' | 'draw'; winner?: Player };
 export type GameMode = 'single' | 'local-two-player';

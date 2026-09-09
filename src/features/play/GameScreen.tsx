@@ -6,7 +6,8 @@ import {
   undoTurn,
   type GameSession,
 } from '../../core/game/session';
-import type { GameMode, Position } from '../../core/game/types';
+import type { GameId, GameMode, Position } from '../../core/game/types';
+import { MorrisStatus } from './MorrisStatus';
 import {
   appendGameSummary,
   applyDifficultyRecommendation,
@@ -47,7 +48,7 @@ import { cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../cor
 import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
-  gameId?: 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi' | 'grape';
+  gameId?: GameId;
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
   initialLesson?: GameLessonId;
@@ -178,6 +179,7 @@ function legalPromptFor(
   player: ReturnType<GameAdapter['rules']['currentPlayer']>,
 ): PromptKey {
   if (adapter.id === 'grape') return 'grape-legal';
+  if (adapter.id === 'morris') return 'morris-legal';
   if (adapter.id === 'jungle') return 'jungle-legal';
   if (adapter.id === 'checkers') return player === 'first'
     ? 'checkers-red-legal' : 'checkers-blue-legal';
@@ -190,6 +192,7 @@ function legalPromptFor(
 
 function illegalPromptFor(adapter: GameAdapter): PromptKey {
   if (adapter.id === 'grape') return 'grape-illegal';
+  if (adapter.id === 'morris') return 'morris-illegal';
   if (adapter.id === 'jungle') return 'jungle-illegal';
   if (adapter.id === 'checkers') return 'checkers-illegal';
   if (adapter.id === 'chess') return 'chess-illegal';
@@ -606,8 +609,9 @@ export function GameScreen({
   };
 
   const handleCellPress = (position: Position) => {
-    if (gameFinished || jungleTooNarrow || pendingPromotion) return;
+    if (gameFinished || jungleTooNarrow || pendingPromotion || paused || npcOwnsTurn || showHandoff) return;
     if (adapter.requiresSelection
+      && (adapter.canSelect?.(session.state) ?? true)
       && adapter.rules.playerAt(session.state, position) === currentPlayer) {
       const nextSession = selectPosition(session, position);
       setSession(nextSession);
@@ -736,6 +740,7 @@ export function GameScreen({
           )}
         </section>
         <section className="board-panel" aria-label="棋盤區">
+          {gameId === 'morris' && <MorrisStatus state={session.state} />}
           {gameId === 'grape' ? (
             <GrapeBoard key={`${sessionId}:${JSON.stringify(session.state)}:${session.history.length}`}
               state={grapeRules.deserialize(session.state)}
@@ -824,7 +829,9 @@ export function GameScreen({
           </span>
           <strong>{session.result.status === 'draw'
             ? '這局平手'
-            : `${adapter.id === 'grape'
+            : `${adapter.id === 'morris'
+              ? session.result.winner === 'first' ? '紅圈' : '藍三角'
+              : adapter.id === 'grape'
               ? session.result.winner === 'first' ? '一號小棋手' : '二號小棋手'
               : adapter.id === 'jungle'
               ? session.result.winner === 'first' ? '綠方' : '金方'

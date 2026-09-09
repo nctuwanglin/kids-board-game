@@ -4,7 +4,7 @@ import { createDefaultAppData } from '../../src/core/storage/schema';
 import { completeLesson } from '../../src/features/lessons/progress';
 import { ForestMap } from '../../src/features/map/ForestMap';
 
-it('shows all six open kingdoms and the rabbit profile', () => {
+it('shows all seven open kingdoms and the rabbit profile', () => {
   render(<ForestMap onSelect={() => undefined} />);
 
   expect(screen.getByText('將軍竹林')).toBeVisible();
@@ -13,6 +13,7 @@ it('shows all six open kingdoms and the rabbit profile', () => {
   expect(screen.getByText('勇者草原')).toBeVisible();
   expect(screen.getByText('黑白竹谷')).toBeVisible();
   expect(screen.getByText('葡萄小園')).toBeVisible();
+  expect(screen.getByText('三子花園')).toBeVisible();
   expect(screen.getByLabelText('小兔子棋手')).toBeVisible();
 });
 
@@ -47,6 +48,7 @@ it('shows a distinct picture signature for every kingdom', () => {
   expect(screen.getByLabelText('鬥獸棋森林圖案')).toBeVisible();
   expect(screen.getByLabelText('黑白棋圓棋圖案')).toBeVisible();
   expect(screen.getByLabelText('葡萄棋圖案')).toBeVisible();
+  expect(screen.getByLabelText('三子棋連線圖案')).toBeVisible();
 });
 
 it('selects the matching game when every kingdom card is clicked', async () => {
@@ -60,6 +62,7 @@ it('selects the matching game when every kingdom card is clicked', async () => {
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
   await user.click(screen.getByRole('button', { name: /葡萄小園/ }));
+  await user.click(screen.getByRole('button', { name: /三子花園/ }));
 
   expect(onSelect).toHaveBeenNthCalledWith(1, 'xiangqi');
   expect(onSelect).toHaveBeenNthCalledWith(2, 'chess');
@@ -67,19 +70,20 @@ it('selects the matching game when every kingdom card is clicked', async () => {
   expect(onSelect).toHaveBeenNthCalledWith(4, 'jungle');
   expect(onSelect).toHaveBeenNthCalledWith(5, 'reversi');
   expect(onSelect).toHaveBeenNthCalledWith(6, 'grape');
+  expect(onSelect).toHaveBeenNthCalledWith(7, 'morris');
 });
 
 it('shows exactly three accessible guided-milestone dots without locking any kingdom', () => {
   const data = completeLesson(createDefaultAppData(), 'xiangqi-pieces');
   const { container } = render(<ForestMap data={data} onSelect={() => undefined} />);
 
-  for (const gameName of ['象棋', '西洋棋', '跳棋', '鬥獸棋', '黑白棋', '葡萄棋']) {
+  for (const gameName of ['象棋', '西洋棋', '跳棋', '鬥獸棋', '黑白棋', '葡萄棋', '三子棋']) {
     const kingdom = screen.getByRole('button', { name: new RegExp(gameName) });
     expect(kingdom).toBeEnabled();
     expect(kingdom).not.toHaveAttribute('aria-disabled', 'true');
     expect(kingdom.querySelectorAll('.progress-dot')).toHaveLength(3);
     expect(kingdom.querySelector('[aria-label*="課程進度"]')).toBeInTheDocument();
   }
-  expect(container.querySelectorAll('.progress-dot')).toHaveLength(18);
+  expect(container.querySelectorAll('.progress-dot')).toHaveLength(21);
   expect(screen.getByLabelText('象棋課程進度，完成 1／3')).toBeVisible();
 });

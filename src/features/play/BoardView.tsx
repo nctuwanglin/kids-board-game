@@ -69,6 +69,9 @@ export function BoardView({
       role="grid"
       style={{ '--board-size': size, '--board-cols': cols, '--board-rows': rows } as React.CSSProperties}
     >
+      {boardClassName === 'morris-board' && <svg className="morris-lines" viewBox="0 0 300 300" aria-hidden="true">
+        <path d="M50 50H250V250H50ZM50 150H250M150 50V250M50 50L250 250M250 50L50 250" />
+      </svg>}
       {boardClassName === 'xiangqi-board' && (
         <span aria-hidden="true" className="xiangqi-river-label board-readable-content">楚河漢界</span>
       )}

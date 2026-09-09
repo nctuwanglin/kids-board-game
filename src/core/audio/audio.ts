@@ -1,5 +1,7 @@
 export const PROMPT_COPY = {
   'grape-legal': '每次摘一到三顆，相連成一直線，中間不能有空位。摘到最後一顆的人輸。',
+  'morris-legal': '先放三顆；放完後，點自己的棋，再點沿線相鄰的空點。橫、直、斜連成三顆就贏！',
+  'morris-illegal': '放子時要點空點；移動時要先選自己的棋，再走到沿線相鄰的空點。',
   'grape-illegal': '一次摘一到三顆，要相連成一直線喔。',
   'choose-move': '選一顆棋子，再看看亮亮的格子。',
   'choose-destination': '把棋子放到亮亮的格子。',

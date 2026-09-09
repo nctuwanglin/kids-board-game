@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: '棋棋森林：幼兒棋藝遊戲',
         short_name: '棋棋森林',
-        description: '陪 3–5 歲孩子在森林故事裡認識五種棋。',
+        description: '陪 3–5 歲孩子在森林故事裡認識多種棋。',
         lang: 'zh-TW',
         start_url: '/',
         display: 'standalone',

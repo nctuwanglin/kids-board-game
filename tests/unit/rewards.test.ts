@@ -11,6 +11,11 @@ import {
 describe('fixed story rewards', () => {
   it('awards every lesson and milestone from one explicit deterministic table', () => {
     const cases = [
+      [{ type: 'lesson-complete', lessonId: 'morris-pieces' }, 'morris-seed'],
+      [{ type: 'lesson-complete', lessonId: 'morris-step' }, 'morris-path'],
+      [{ type: 'lesson-complete', lessonId: 'morris-line' }, 'morris-flower'],
+      [{ type: 'lesson-complete', lessonId: 'morris-full' }, 'morris-garden'],
+      [{ type: 'kingdom-complete', gameId: 'morris' }, 'morris-rabbit'],
       [{ type: 'lesson-complete', lessonId: 'grape-pieces' }, 'grape-first'],
       [{ type: 'lesson-complete', lessonId: 'grape-line' }, 'grape-line'],
       [{ type: 'lesson-complete', lessonId: 'grape-mini' }, 'grape-basket'],

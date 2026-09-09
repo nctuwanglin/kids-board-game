@@ -1,4 +1,5 @@
 import type { ReversiMove, ReversiState } from '../../games/reversi/rules';
+import { morrisLessons, type MorrisLessonId } from '../../games/morris/lessons';
 import { grapeRules, type GrapeState, type GrapeMove } from '../../games/grape/rules';
 import {
   chessPieceAt,
@@ -81,7 +82,7 @@ export type XiangqiLessonId =
   | 'xiangqi-full';
 
 export type GameLessonId = ReversiLessonId | JungleLessonId | CheckersLessonId | ChessLessonId
-  | XiangqiLessonId | GrapeLessonId;
+  | XiangqiLessonId | GrapeLessonId | MorrisLessonId;
 
 export type GrapeLessonId = 'grape-pieces' | 'grape-line' | 'grape-mini' | 'grape-full';
 interface GrapeLesson {
@@ -657,6 +658,7 @@ const grapeLessons: readonly GrapeLesson[] = [
 ];
 
 export const LESSONS = {
+  morris: morrisLessons,
   grape: grapeLessons,
   xiangqi: xiangqiLessons,
   chess: chessLessons,

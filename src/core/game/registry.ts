@@ -1,4 +1,5 @@
 import type { GameId, GameRules } from './types';
+import { morrisRules } from '../../games/morris/rules';
 import { grapeRules } from '../../games/grape/rules';
 import { jungleRules } from '../../games/jungle/rules';
 import { reversiRules } from '../../games/reversi/rules';
@@ -7,6 +8,7 @@ import { chessRules } from '../../games/chess/rules';
 import { xiangqiRules } from '../../games/xiangqi/rules';
 
 const gameRulesById = new Map<GameId, GameRules<unknown, unknown>>([
+  ['morris', morrisRules as unknown as GameRules<unknown, unknown>],
   ['grape', grapeRules as unknown as GameRules<unknown, unknown>],
   ['xiangqi', xiangqiRules as unknown as GameRules<unknown, unknown>],
   ['chess', chessRules as unknown as GameRules<unknown, unknown>],

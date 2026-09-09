@@ -6,7 +6,7 @@ import { createDefaultAppData, type AppDataV1 } from '../../core/storage/schema'
 import { LESSONS, type GameLessonId } from '../lessons/catalog';
 import { getCompletedLessons, getUnlockedLessons } from '../lessons/progress';
 
-type PlayableGameId = 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi' | 'grape';
+type PlayableGameId = 'reversi' | 'jungle' | 'checkers' | 'chess' | 'xiangqi' | 'grape' | 'morris';
 
 interface ModePickerProps {
   gameId?: PlayableGameId;
@@ -78,6 +78,9 @@ const FREE_ACTIVITIES: Readonly<Record<PlayableGameId, {
   grape: {
     title: '15 顆葡萄自由對局', detail: '輪流摘 1～3 顆，最後一顆留給對方', pictogram: '🍇', cueLabel: '自由葡萄棋盤圖',
   },
+  morris: {
+    title: '三子棋自由對局', detail: '各放三顆，再沿線移動，先連成線就獲勝', pictogram: '○ △ ○', cueLabel: '自由三子棋盤圖',
+  },
   jungle: {
     title: '7×9 自由對局', detail: '不帶任務，自由完成一局鬥獸棋', pictogram: '鼠 ≋ 獅', cueLabel: '自由鬥獸棋盤圖',
   },
@@ -94,7 +97,7 @@ const FREE_ACTIVITIES: Readonly<Record<PlayableGameId, {
 
 function lessonChoices(gameId: PlayableGameId): readonly ActivityChoice[] {
   if (gameId === 'reversi') return REVERSI_ACTIVITIES;
-  const lessons = gameId === 'grape' ? LESSONS.grape : gameId === 'jungle' ? LESSONS.jungle
+  const lessons = gameId === 'morris' ? LESSONS.morris : gameId === 'grape' ? LESSONS.grape : gameId === 'jungle' ? LESSONS.jungle
     : gameId === 'checkers' ? LESSONS.checkers
       : gameId === 'chess' ? LESSONS.chess : LESSONS.xiangqi;
   return lessons.map((lesson) => ({
@@ -203,11 +206,11 @@ export function ModePicker({
           aria-expanded={showLevels}
           onClick={() => setShowLevels(true)}
         >
-          <span aria-hidden="true">{gameId === 'grape' ? '🐰' : gameId === 'jungle' ? '🦁'
+          <span aria-hidden="true">{gameId === 'grape' || gameId === 'morris' ? '🐰' : gameId === 'jungle' ? '🦁'
             : gameId === 'checkers' ? '🐸' : gameId === 'chess' ? '🦉'
               : gameId === 'xiangqi' ? '🐘' : '🐼'}</span>
           <strong>單人對森林夥伴</strong>
-          <small>和{gameId === 'grape' ? '小兔子' : gameId === 'jungle' ? '獅子'
+          <small>和{gameId === 'grape' || gameId === 'morris' ? '小兔子' : gameId === 'jungle' ? '獅子'
             : gameId === 'checkers' ? '青蛙' : gameId === 'chess' ? '貓頭鷹'
               : gameId === 'xiangqi' ? '大象' : '熊貓'}輪流下棋</small>
         </button>

@@ -1,4 +1,5 @@
 import type { GameSession } from '../../core/game/session';
+import { morrisRules, isMorrisMove, isMorrisPlacement, evaluateMorris, type MorrisState, type MorrisMove } from '../../games/morris/rules';
 import { grapeRules, isGrapeMove, evaluateGrape, type GrapeState, type GrapeMove } from '../../games/grape/rules';
 import type { GameId, GameRules, Player, Position } from '../../core/game/types';
 import type {
@@ -71,6 +72,7 @@ export interface GameAdapter {
   readonly rows: (state: unknown) => number;
   readonly cols: (state: unknown) => number;
   readonly requiresSelection: boolean;
+  readonly canSelect?: (state: unknown) => boolean;
   readonly freeMessage: string;
   readonly legalMessage: string;
   readonly freeMessageForPlayer?: (player: Player) => string;
@@ -187,6 +189,7 @@ function asLessons<S>(lessons: readonly { id: string; initialState: S; goal: str
 
 const requireReversiState = makeStateRequirement('reversi', reversiRules);
 const requireGrapeState = makeStateRequirement('grape', grapeRules);
+const requireMorrisState = makeStateRequirement('morris', morrisRules);
 const requireJungleState = makeStateRequirement('jungle', jungleRules);
 const requireCheckersState = makeStateRequirement('checkers', checkersRules);
 const requireChessState = makeStateRequirement('chess', chessRules);
@@ -620,6 +623,7 @@ export function gameAdapterFor(
   gameId: GameId,
 ): GameAdapter {
   if (gameId === 'grape') return grapeAdapter;
+  if (gameId === 'morris') return morrisAdapter;
   if (gameId === 'xiangqi') return xiangqiAdapter;
   if (gameId === 'chess') return chessAdapter;
   if (gameId === 'jungle') return jungleAdapter;
@@ -650,4 +654,48 @@ const grapeAdapter: GameAdapter = {
     return !lesson || candidate.remaining.every(i => requireGrapeState(lesson.initialState).remaining.includes(i));
   },
   cells: () => [], moveAt: () => undefined,
+};
+
+const morrisAdapter: GameAdapter = {
+  id: 'morris', rules: eraseRules<MorrisState, MorrisMove>('morris', morrisRules, requireMorrisState, isMorrisMove),
+  lessons: asLessons(LESSONS.morris), evaluate: (s, p) => evaluateMorris(requireMorrisState(s), p),
+  title: '三子花園棋局', boardLabel: '三子棋棋盤', boardClassName: 'morris-board',
+  rows: () => 3, cols: () => 3, requiresSelection: true,
+  canSelect: s => !isMorrisPlacement(requireMorrisState(s)),
+  freeMessage: '點空點放棋。每人三顆放完後，再沿線走一步。先連成三顆就贏！',
+  legalMessage: '先放三顆；放完後，點自己的棋，再點沿線相鄰的空點。',
+  illegalMessage: '放子時要點空點；移動時要先選自己的棋，再走到沿線相鄰的空點。',
+  lessonControlLabel: '聽聽三子棋規則', lessonControlGlyph: '○ △',
+  lessonVoice: Object.fromEntries(LESSONS.morris.map(l => [l.voiceKey, l.goal])),
+  turnLabel: p => p === 'first' ? '紅圈輪到你' : '藍三角輪到你',
+  statusMessage: s => isMorrisPlacement(requireMorrisState(s)) ? '輪流放子，每人三顆。點一個空點。' : '棋子放好了！先點自己的棋，再沿線移到相鄰空點。',
+  hintPosition: s => {
+    const state = requireMorrisState(s);
+    const legal = morrisRules.legalMoves(state);
+    const move = legal.find(m => morrisRules.result(morrisRules.applyMove(state, m)).winner === state.turn) ?? legal[0];
+    return move?.from === undefined ? undefined : {row: Math.floor(move.from / 3), col: move.from % 3};
+  },
+  stateFitsLesson: (s, lesson) => {
+    const state = requireMorrisState(s);
+    return !lesson || state.trail[0] === requireMorrisState(lesson.initialState).trail[0];
+  },
+  cells: (session, showLegalMoves) => {
+    const state = requireMorrisState(session.state);
+    const selected = session.selected ? session.selected.row * 3 + session.selected.col : undefined;
+    const legal = morrisRules.legalMoves(state).filter(m => m.from === selected || isMorrisPlacement(state));
+    return state.board.map((piece, i) => {
+      const place = `第 ${Math.floor(i / 3) + 1} 列第 ${i % 3 + 1} 點`;
+      return {position: {row: Math.floor(i / 3), col: i % 3}, piece: null,
+        pieceGlyph: piece === 'first' ? '○' : piece === 'second' ? '△' : undefined,
+        pieceClassName: `morris-piece morris-piece--${piece}`,
+        label: `${place}，${piece === 'first' ? '紅圈' : piece === 'second' ? '藍三角' : '空點'}`,
+        legalLabel: `${place}，可以${isMorrisPlacement(state) ? '放棋' : '走到這裡'}`,
+        selected: selected === i, legalDestination: showLegalMoves && legal.some(m => m.to === i)};
+    });
+  },
+  moveAt: (s, selected, p) => {
+    const state = requireMorrisState(s);
+    const from = selected ? selected.row * 3 + selected.col : undefined;
+    return morrisRules.legalMoves(state).find(m => m.to === p.row * 3 + p.col && (isMorrisPlacement(state) || m.from === from));
+  },
 };

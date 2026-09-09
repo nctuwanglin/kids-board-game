@@ -35,6 +35,7 @@ export interface ParentAreaProps {
 
 const LESSONS_BY_GAME: Readonly<Record<GameId, readonly { id: string; goal: string }[]>> = {
   grape: LESSONS.grape,
+  morris: LESSONS.morris,
   xiangqi: LESSONS.xiangqi,
   chess: LESSONS.chess,
   checkers: LESSONS.checkers,

@@ -15,6 +15,11 @@ export interface StoryReward {
 }
 
 export const REWARD_CATALOG: readonly StoryReward[] = [
+  { id: 'morris-seed', name: '連線小種子', pictogram: '🌱', source: '完成三子落子小教室', kingdom: 'morris' },
+  { id: 'morris-path', name: '花園小步道', pictogram: '🐾', source: '完成沿線走一步', kingdom: 'morris' },
+  { id: 'morris-flower', name: '三朵連線花', pictogram: '🌷', source: '完成三子連線挑戰', kingdom: 'morris' },
+  { id: 'morris-garden', name: '連線小花園', pictogram: '🌼', source: '完成三子棋完整對局課', kingdom: 'morris' },
+  { id: 'morris-rabbit', name: '三子花園嚮導', pictogram: '🐰', source: '完成三子花園四堂課', kingdom: 'morris' },
   { id: 'grape-first', name: '第一顆葡萄', pictogram: '🍇', source: '完成葡萄數數站', kingdom: 'grape' },
   { id: 'grape-line', name: '直線小星星', pictogram: '✨', source: '完成直線葡萄小教室', kingdom: 'grape' },
   { id: 'grape-basket', name: '葡萄小籃', pictogram: '🧺', source: '完成六顆葡萄迷你局', kingdom: 'grape' },
@@ -52,6 +57,10 @@ export const REWARD_CATALOG: readonly StoryReward[] = [
 const KNOWN_REWARD_IDS = new Set(REWARD_CATALOG.map(({ id }) => id));
 
 const LESSON_REWARDS: Readonly<Record<GameLessonId, string>> = {
+  'morris-pieces': 'morris-seed',
+  'morris-step': 'morris-path',
+  'morris-line': 'morris-flower',
+  'morris-full': 'morris-garden',
   'grape-pieces': 'grape-first',
   'grape-line': 'grape-line',
   'grape-mini': 'grape-basket',
@@ -79,6 +88,7 @@ const LESSON_REWARDS: Readonly<Record<GameLessonId, string>> = {
 };
 
 const KINGDOM_REWARDS: Readonly<Record<GameId, string>> = {
+  morris: 'morris-rabbit',
   grape: 'grape-rabbit',
   xiangqi: 'elephant-scroll',
   chess: 'owl-tower',

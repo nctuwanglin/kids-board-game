@@ -61,6 +61,7 @@ function findLesson(lessonId: string): {
 
 function lessonIdsFor(gameId: GameId): GameLessonId[] {
   switch (gameId) {
+    case 'morris': return LESSONS.morris.map(({ id }) => id);
     case 'grape': return LESSONS.grape.map(({ id }) => id);
     case 'xiangqi': return LESSONS.xiangqi.map(({ id }) => id);
     case 'chess': return LESSONS.chess.map(({ id }) => id);
