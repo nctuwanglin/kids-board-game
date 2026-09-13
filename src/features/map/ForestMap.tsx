@@ -2,12 +2,16 @@ import { GAME_CATALOG } from '../../app/gameCatalog';
 import type { GameId } from '../../core/game/types';
 import { createDefaultAppData, type AppDataV1 } from '../../core/storage/schema';
 import { getCompletedLessons } from '../lessons/progress';
+import { LESSONS } from '../lessons/catalog';
+import type { PwaNotice } from '../../core/pwa/registration';
+import { UpdateBanner } from './UpdateBanner';
 
 type ForestMapProps = {
   onSelect: (gameId: GameId) => void;
   onOpenTreehouse?: () => void;
   onOpenParentArea?: () => void;
   data?: AppDataV1;
+  pwaNotice?: PwaNotice;
 };
 
 function KingdomSignature({ gameId }: { gameId: GameId }) {
@@ -42,6 +46,7 @@ export function ForestMap({
   onOpenTreehouse = () => undefined,
   onOpenParentArea = () => undefined,
   data = createDefaultAppData(),
+  pwaNotice,
 }: ForestMapProps) {
   return (
     <main className="forest-map" aria-label="琪琪森林地圖">
@@ -53,6 +58,7 @@ export function ForestMap({
         <h1>琪琪森林</h1>
         <p>選一個王國開始玩棋吧！</p>
       </header>
+      <UpdateBanner notice={pwaNotice} onOpen={onOpenParentArea} />
 
       <button
         className="treehouse-entry"
@@ -77,7 +83,8 @@ export function ForestMap({
 
       <section className="kingdom-grid" aria-label="七個棋盤王國">
         {GAME_CATALOG.map((game) => {
-          const completedMilestones = Math.min(3, getCompletedLessons(data, game.id).length);
+          const lessonCount = LESSONS[game.id].length;
+          const completedMilestones = Math.min(lessonCount, getCompletedLessons(data, game.id).length);
           return (
             <button
               className="kingdom-card"
@@ -91,11 +98,11 @@ export function ForestMap({
                 <span className="kingdom-name">{game.name}</span>
                 <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
                 <span
-                  aria-label={`${game.gameName}課程進度，完成 ${completedMilestones}／3`}
+                  aria-label={`${game.gameName}課程進度，完成 ${completedMilestones}／${lessonCount}`}
                   className="kingdom-progress"
                   role="img"
                 >
-                  {Array.from({ length: 3 }, (_, index) => (
+                  {Array.from({ length: lessonCount }, (_, index) => (
                     <span
                       aria-hidden="true"
                       className={`progress-dot${index < completedMilestones ? ' progress-dot--done' : ''}`}

@@ -73,7 +73,7 @@ it('selects the matching game when every kingdom card is clicked', async () => {
   expect(onSelect).toHaveBeenNthCalledWith(7, 'morris');
 });
 
-it('shows exactly three accessible guided-milestone dots without locking any kingdom', () => {
+it('shows all four lesson dots without locking any kingdom', () => {
   const data = completeLesson(createDefaultAppData(), 'xiangqi-pieces');
   const { container } = render(<ForestMap data={data} onSelect={() => undefined} />);
 
@@ -81,9 +81,18 @@ it('shows exactly three accessible guided-milestone dots without locking any kin
     const kingdom = screen.getByRole('button', { name: new RegExp(gameName) });
     expect(kingdom).toBeEnabled();
     expect(kingdom).not.toHaveAttribute('aria-disabled', 'true');
-    expect(kingdom.querySelectorAll('.progress-dot')).toHaveLength(3);
+    expect(kingdom.querySelectorAll('.progress-dot')).toHaveLength(4);
     expect(kingdom.querySelector('[aria-label*="課程進度"]')).toBeInTheDocument();
   }
-  expect(container.querySelectorAll('.progress-dot')).toHaveLength(21);
-  expect(screen.getByLabelText('象棋課程進度，完成 1／3')).toBeVisible();
+  expect(container.querySelectorAll('.progress-dot')).toHaveLength(28);
+  expect(screen.getByLabelText('象棋課程進度，完成 1／4')).toBeVisible();
+});
+
+it('distinguishes three finished lessons from all four lessons', () => {
+  let data = createDefaultAppData();
+  for (const id of ['morris-pieces', 'morris-step', 'morris-line']) data = completeLesson(data, id);
+  const view = render(<ForestMap data={data} onSelect={() => undefined} />);
+  expect(screen.getByLabelText('三子棋課程進度，完成 3／4')).toBeVisible();
+  view.rerender(<ForestMap data={completeLesson(data, 'morris-full')} onSelect={() => undefined} />);
+  expect(screen.getByLabelText('三子棋課程進度，完成 4／4')).toBeVisible();
 });

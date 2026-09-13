@@ -259,17 +259,23 @@ export function ParentArea({
           <section aria-label="離線與更新狀態" className="parent-pwa-status" role="status">
             <p>{pwaNotice.kind === 'update-ready'
               ? '有新的森林版本可以使用。'
+              : pwaNotice.kind === 'update-in-progress'
+                ? '正在更新，請保持網路連線，稍候完成。'
+              : pwaNotice.kind === 'update-error'
+                ? pwaNotice.message ?? '更新未完成，請確認網路後重試。'
               : pwaNotice.kind === 'update-prepared'
                 ? '更新已準備好，下次開啟時生效。'
               : pwaNotice.kind === 'offline-ready'
                 ? '遊戲已準備好，沒有網路時也能繼續玩。'
                 : '離線功能目前無法準備，連上網路時仍可正常遊玩。'}</p>
+            {pwaNotice.kind === 'update-prepared' && <p>請關閉所有琪琪森林分頁（包含主畫面開啟的遊戲），再重新開啟。請勿清除瀏覽器資料，以免失去本機進度。</p>}
             <div>
-              {pwaNotice.kind === 'update-ready' && pwaNotice.onUpdate && (
-                <button type="button" onClick={pwaNotice.onUpdate}>立即更新</button>
+              {(pwaNotice.kind === 'update-ready' || pwaNotice.kind === 'update-error') && pwaNotice.onUpdate && (
+                <button type="button" onClick={pwaNotice.onUpdate}>{pwaNotice.kind === 'update-error' ? '重新嘗試' : '立即更新'}</button>
               )}
+              {pwaNotice.kind === 'update-in-progress' && <button type="button" disabled>更新中…</button>}
               <button type="button" onClick={pwaNotice.onDismiss}>
-                {pwaNotice.kind === 'update-ready' ? '稍後再說' : '知道了'}
+                {pwaNotice.kind === 'update-ready' || pwaNotice.kind === 'update-error' ? '稍後再說' : '知道了'}
               </button>
             </div>
           </section>

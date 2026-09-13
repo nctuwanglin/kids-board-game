@@ -21,6 +21,14 @@ const GAMES = [
     game: '黑白棋', kingdom: /黑白竹谷/, activity: /8×8 自由對局/,
     heading: '黑白竹谷棋局', board: '黑白棋棋盤',
   },
+  {
+    game: '葡萄棋', kingdom: /葡萄小園/, activity: /15 顆葡萄自由對局/,
+    heading: '葡萄小園棋局', board: '葡萄棋棋盤',
+  },
+  {
+    game: '三子棋', kingdom: /三子花園/, activity: /三子棋自由對局/,
+    heading: '三子花園棋局', board: '三子棋棋盤',
+  },
 ] as const;
 
 async function openSinglePlayer(
@@ -47,11 +55,11 @@ for (const game of GAMES) {
     await page.goto('/');
     await openSinglePlayer(page, game);
     await expect(page.getByRole('heading', { name: game.heading })).toBeVisible();
-    await expect(page.getByRole('grid', { name: game.board })).toBeVisible();
+    await expect(page.getByRole(game.game === '葡萄棋' ? 'group' : 'grid', { name: game.board })).toBeVisible();
 
     await page.getByRole('button', { name: /回森林地圖/ }).click();
     await openLocalTwoPlayer(page, game);
     await expect(page.getByRole('heading', { name: game.heading })).toBeVisible();
-    await expect(page.getByRole('grid', { name: game.board })).toBeVisible();
+    await expect(page.getByRole(game.game === '葡萄棋' ? 'group' : 'grid', { name: game.board })).toBeVisible();
   });
 }

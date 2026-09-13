@@ -1,7 +1,8 @@
 /// <reference types="vite-plugin-pwa/client" />
 
 export type PwaNotice = {
-  readonly kind: 'update-ready' | 'update-prepared' | 'offline-ready' | 'error';
+  readonly kind: 'update-ready' | 'update-in-progress' | 'update-error' | 'update-prepared' | 'offline-ready' | 'error';
+  readonly message?: string;
   readonly onUpdate?: () => void;
   readonly onDismiss: () => void;
 };

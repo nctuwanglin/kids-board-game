@@ -81,6 +81,37 @@ h2 {
   margin: 0 auto;
 }
 
+.map-update-banner {
+  display: flex;
+  gap: 12px;
+  width: min(100%, 820px);
+  margin: 0 auto 20px;
+  padding: 16px;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 20px;
+  background: var(--parchment);
+  color: var(--bamboo-ink);
+  text-align: left;
+  line-height: 1.55;
+}
+.update-rabbit { flex: 0 0 auto; font-size: 2rem; }
+.map-update-banner strong { font-size: 1.1rem; }
+.map-update-banner p { margin: 6px 0 12px; }
+.map-update-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.map-update-actions button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 2px solid var(--bamboo-ink);
+  border-radius: 14px;
+  background: var(--sky);
+  color: var(--bamboo-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.map-update-actions button + button { background: transparent; }
+.map-update-actions button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+
 .treehouse-entry {
   display: flex;
   width: min(100%, 960px);

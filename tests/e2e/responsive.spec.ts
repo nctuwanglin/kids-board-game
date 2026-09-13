@@ -51,6 +51,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
 ]) {
   test(`${viewport.width}×${viewport.height} keeps the child flow square, reachable, and 48px`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -59,6 +60,23 @@ for (const viewport of [
     await expect(page.getByRole('button', { name: /我的樹屋/ })).toBeVisible();
     await expect(page.getByRole('button', { name: '家長專區' })).toBeVisible();
     await expectResponsiveState(page, 'forest map');
+    const cards = page.locator('.kingdom-card');
+    await expect(cards).toHaveCount(7);
+    await expect(page.locator('.kingdom-progress .progress-dot')).toHaveCount(28);
+    const boxes = await cards.evaluateAll((elements) => elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    for (const box of boxes) {
+      expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);
+    }
+    if (viewport.width >= 768) {
+      expect(boxes[5].x).toBeGreaterThan(boxes[4].x);
+      expect(boxes[5].y).toBe(boxes[4].y);
+    }
+    await page.getByRole('button', { name: /三子花園/ }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: /葡萄小園/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /三子花園/ })).toBeVisible();
 
     await page.getByRole('button', { name: /黑白竹谷/ }).click();
     await expectResponsiveState(page, 'mode picker');

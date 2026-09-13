@@ -334,7 +334,7 @@ describe('parent settings and summaries', () => {
 
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByText('更新已準備好，下次開啟時生效。')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '立即更新' }));
+    fireEvent.click(screen.getByRole('button', { name: '更新中…' }));
     expect(update).toHaveBeenCalledTimes(1);
 
     act(() => { registrationCallbacks?.onUpdatePrepared(); });
@@ -738,14 +738,14 @@ describe('safe reset and production route', () => {
     data.progress.reversi = { completedLessons: ['reversi-pieces'], hintCount: 2 };
     saveAppData(storage, data);
     render(<App storage={storage} />);
-    expect(screen.getByLabelText('黑白棋課程進度，完成 1／3')).toBeVisible();
+    expect(screen.getByLabelText('黑白棋課程進度，完成 1／4')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
     holdGate();
     fireEvent.click(screen.getByRole('button', { name: '重設全部資料' }));
     fireEvent.click(screen.getByRole('button', { name: '確認清除且無法復原' }));
 
     expect(screen.getByRole('heading', { name: '琪琪森林' })).toBeVisible();
-    expect(screen.getByLabelText('黑白棋課程進度，完成 0／3')).toBeVisible();
+    expect(screen.getByLabelText('黑白棋課程進度，完成 0／4')).toBeVisible();
     expect(storage.removeCalls).toBe(1);
   });
 

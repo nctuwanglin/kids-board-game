@@ -23,7 +23,7 @@ async function openFullLocalCheckers(page: Page, inspectPicker = false): Promise
   }, { key: STORAGE_KEY });
   await page.goto('/');
   if (inspectPicker) {
-    await expect(page.locator('.progress-dot')).toHaveCount(15);
+    await expect(page.locator('.progress-dot')).toHaveCount(28);
     await expectTargetsAtLeast48(page.locator('.kingdom-card'));
     await expectNoHorizontalOverflow(page);
   }

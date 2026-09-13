@@ -16,9 +16,9 @@ import { Treehouse } from '../features/rewards/Treehouse';
 import { ParentArea } from '../features/parents/ParentArea';
 import {
   registerPwa as defaultPwaRegistrar,
-  type PwaNotice,
   type PwaRegistrar,
 } from '../core/pwa/registration';
+import { usePwaNotice } from '../core/pwa/usePwaNotice';
 import './app.css';
 
 const OFFLINE_SESSION_KEY = 'qiqi-forest:offline';
@@ -68,7 +68,7 @@ export function App({
     navigator.onLine !== false && !hasRememberedOfflineEvent()
   ));
   const [connectivityCheck, setConnectivityCheck] = useState(0);
-  const [pwaNotice, setPwaNotice] = useState<PwaNotice>();
+  const pwaNotice = usePwaNotice(registerPwa, screen.page);
   const savedInitialReconciliation = useRef(false);
 
   useEffect(() => {
@@ -142,37 +142,6 @@ export function App({
     };
   }, [connectivityCheck]);
 
-  useEffect(() => registerPwa({
-    onUpdateReady: (update) => setPwaNotice({
-      kind: 'update-ready',
-      onUpdate: (() => {
-        let requested = false;
-        return () => {
-          if (requested) return;
-          requested = true;
-          void update()
-            .catch(() => setPwaNotice({
-              kind: 'error',
-              onDismiss: () => setPwaNotice(undefined),
-            }));
-        };
-      })(),
-      onDismiss: () => setPwaNotice(undefined),
-    }),
-    onOfflineReady: () => setPwaNotice({
-      kind: 'offline-ready',
-      onDismiss: () => setPwaNotice(undefined),
-    }),
-    onError: () => setPwaNotice({
-      kind: 'error',
-      onDismiss: () => setPwaNotice(undefined),
-    }),
-    onUpdatePrepared: () => setPwaNotice({
-      kind: 'update-prepared',
-      onDismiss: () => setPwaNotice(undefined),
-    }),
-  }), [registerPwa]);
-
   const withNetworkStatus = (content: ReactNode) => (
     <>
       {!online && (
@@ -195,6 +164,7 @@ export function App({
     return withNetworkStatus(
       <ForestMap
         data={appData}
+        pwaNotice={pwaNotice}
         onSelect={(gameId) => setScreen({ page: 'mode', gameId })}
         onOpenTreehouse={() => setScreen({ page: 'treehouse' })}
         onOpenParentArea={() => setScreen({ page: 'parent' })}
