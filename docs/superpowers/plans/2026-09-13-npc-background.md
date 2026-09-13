@@ -19,6 +19,8 @@
 
 ### Task 1: Worker engine and cancellable client
 
+Status: complete. Seven-game × three-difficulty coverage, transport error/cancel/timeout tests passed; committed as 7854396.
+
 Files: create `src/core/npc/engine.ts`, `worker.ts`, `client.ts`; create `tests/unit/npc-worker.test.ts`.
 
 Interfaces: `computeNpcResponse(input: unknown): NpcResponse`; request `{requestId:number, gameId:GameId, state:unknown, difficulty:NpcDifficulty}`; response success `{requestId, move}` or failure `{requestId,error}`. `startNpcRequest(input, factory?): {result:Promise<unknown>, cancel():void}`; factory returns a Worker-compatible postMessage/terminate/event-handler boundary.
@@ -32,6 +34,8 @@ Interfaces: `computeNpcResponse(input: unknown): NpcResponse`; request `{request
 
 ### Task 2: GameScreen lifecycle integration
 
+Status: complete. Focused lifecycle and existing component tests passed; full unit suite 474/474; committed as 69ac5d7.
+
 Files: modify `src/features/play/GameScreen.tsx`; create `tests/components/NpcLifecycle.test.tsx`, `tests/helpers/npcWorker.ts`; update `tests/setup.ts` for a jsdom-only Worker test boundary.
 
 Interfaces: GameScreen calls `startNpcRequest` with rules.serialize(session.state); cancellation closure is owned by effect plus ref for immediate user-action cancellation. Engine and search remain unchanged.
@@ -44,6 +48,8 @@ Interfaces: GameScreen calls `startNpcRequest` with rules.serialize(session.stat
 - [ ] Run component and full unit suites; commit integration.
 
 ### Task 3: Browser verification and publication
+
+Status: NPC-specific browser acceptance 12/12 and final full browser regression 47/47 passed. Read-only review approved with no Critical/Important findings; difficulty-forwarding coverage suggestion implemented. Source ready for publication; final deployment outcome is recorded by the Sites response in the owning conversation.
 
 Files: create `tests/e2e/npc-worker.spec.ts`; update `docs/manual-testing/2026-09-13-npc-background-acceptance.md` with measured results.
 
