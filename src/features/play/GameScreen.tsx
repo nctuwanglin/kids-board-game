@@ -13,7 +13,8 @@ import {
   applyDifficultyRecommendation,
   currentDifficulty,
 } from '../../core/npc/difficulty';
-import { findNpcMove, type NpcDifficulty } from '../../core/npc/search';
+import type { NpcDifficulty } from '../../core/npc/search';
+import { startNpcRequest } from '../../core/npc/client';
 import type { AppDataV1, GameSummary } from '../../core/storage/schema';
 import {
   defaultStorageAdapter,
@@ -425,6 +426,9 @@ export function GameScreen({
   );
   const [audioPrompt, setAudioPrompt] = useState<{ key: PromptKey; sequence: number } | null>(null);
   const [rewardFeedback, setRewardFeedback] = useState<string[]>([]);
+  const [npcError, setNpcError] = useState<string | null>(null);
+  const [npcAttempt, setNpcAttempt] = useState(0);
+  const cancelNpcRef = useRef<() => void>(() => undefined);
   const savedInitialReconciliation = useRef(false);
   const userInteractedRef = useRef(false);
   const currentSettings = settings ?? openingData.settings;
@@ -532,6 +536,7 @@ export function GameScreen({
   }, [session.result.status]);
 
   const handleExit = () => {
+    cancelNpcRef.current();
     setPendingPromotion(null);
     save(session);
     onExit?.();
@@ -544,14 +549,21 @@ export function GameScreen({
   }, [showHandoff]);
 
   useEffect(() => {
+    setNpcError(null);
     if (!npcOwnsTurn || paused || pendingPromotion) return undefined;
-    const timeout = window.setTimeout(() => {
+    let active = true;
+    let task: ReturnType<typeof startNpcRequest> | undefined;
+    const timeout = window.setTimeout(async () => {
       try {
-        const npcMove = findNpcMove(adapter.rules, session.state, {
+        task = startNpcRequest({
+          gameId: adapter.id,
+          state: adapter.rules.serialize(session.state),
           difficulty: sessionDifficulty,
-          evaluate: adapter.evaluate,
         });
+        const npcMove = await task.result;
+        if (!active) return;
         const result = playMove(session, npcMove);
+        if (!result.accepted) throw new Error('NPC 回應不是合法落子');
         if (result.accepted) {
           const completedMove = {
             beforeState: session.state,
@@ -563,14 +575,26 @@ export function GameScreen({
           announcePrompt('npc-done');
           save(result.session, completedMove);
         }
-      } catch {
-        setMessage('森林夥伴想了一下，請你再試一個亮亮的格子。');
+      } catch (error) {
+        if (!active) return;
+        const detail = error instanceof Error ? error.message : '';
+        setNpcError('森林夥伴暫時想不出來，請再試一次。'
+          + (detail.includes('支援背景運算') ? detail : ''));
       }
     }, 250);
-    return () => window.clearTimeout(timeout);
+    const cancel = () => {
+      active = false;
+      window.clearTimeout(timeout);
+      task?.cancel();
+    };
+    cancelNpcRef.current = cancel;
+    return () => {
+      cancel();
+      if (cancelNpcRef.current === cancel) cancelNpcRef.current = () => undefined;
+    };
   }, [
     adapter, initialLesson, lesson, mode, sessionDifficulty, npcOwnsTurn,
-    paused, pendingPromotion, session, storage,
+    paused, pendingPromotion, session, storage, npcAttempt,
   ]);
 
   const rejectMove = () => {
@@ -681,6 +705,8 @@ export function GameScreen({
   };
 
   const handleRestart = () => {
+    cancelNpcRef.current();
+    setNpcError(null);
     const nextSession = makeSession(adapter, mode, initialLesson);
     const nextSessionId = createSessionId();
     const nextDifficulty = currentDifficulty(appDataRef.current, adapter.id);
@@ -711,12 +737,18 @@ export function GameScreen({
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
           <p className="current-player" aria-live="polite">
-            {gameFinished ? '棋局結束' : npcOwnsTurn ? '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
+            {gameFinished ? '棋局結束' : npcOwnsTurn ? npcError ? '森林夥伴需要再試一次' : '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
           </p>
           <p aria-live="polite" className="rabbit-coach">
             <span aria-hidden="true" className="coach-rabbit">🐰</span>
             <span>{message}</span>
           </p>
+          {npcError && npcOwnsTurn && !paused && (
+            <div role="alert" className="npc-error">
+              <p>{npcError}</p>
+              <button className="lesson-piece-control" type="button" onClick={() => setNpcAttempt(attempt => attempt + 1)}>再試一次</button>
+            </div>
+          )}
           {lesson && (
             <p className="lesson-goal">任務：{lesson.goal}</p>
           )}
@@ -817,7 +849,7 @@ export function GameScreen({
         >
           <span role="img" aria-label="悔棋腳印">↶</span><span>悔棋</span>
         </button>
-        <button aria-label="暫停" type="button" disabled={gameFinished} onClick={() => setPaused(true)}>
+        <button aria-label="暫停" type="button" disabled={gameFinished} onClick={() => { cancelNpcRef.current(); setPaused(true); }}>
           <span role="img" aria-label="暫停樹樁">Ⅱ</span><span>暫停</span>
         </button>
         </footer>
@@ -862,7 +894,7 @@ export function GameScreen({
         active={!paused && !jungleTooNarrow && !showHandoff
           && session.result.status === 'playing'}
         minutes={currentSettings.restReminderMinutes}
-        onTakeBreak={() => setPaused(true)}
+        onTakeBreak={() => { cancelNpcRef.current(); setPaused(true); }}
       />
       {pendingPromotion && (
         <section
