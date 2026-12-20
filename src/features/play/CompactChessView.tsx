@@ -1,5 +1,5 @@
 import type { Player, Position } from '../../core/game/types';
-import type { BoardCellViewModel } from './BoardView';
+import { cellLabel, type BoardCellViewModel } from './BoardView';
 
 interface CompactChessViewProps {
   readonly cells: readonly BoardCellViewModel[];
@@ -25,6 +25,10 @@ export function CompactChessView({
     cell.pieceClassName?.includes(`chess-piece-${currentPlayer}`)
   ));
   const destinations = cells.filter((cell) => cell.legalDestination);
+  const badge = (cell: BoardCellViewModel) => {
+    const number = (selected ? destinations : pieces).indexOf(cell) + 1;
+    return number ? <b aria-hidden="true" className={`move-badge badge-${number % 4}`}>{number}</b> : null;
+  };
   const sideName = currentPlayer === 'first' ? '白方' : '黑方';
 
   return (
@@ -35,16 +39,18 @@ export function CompactChessView({
       <div
         aria-label={`西洋棋棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
         className="compact-chess-overview"
-        role="img"
+        role="group"
       >
         {cells.map((cell) => (
-          <span
-            aria-hidden="true"
-            className={`compact-chess-overview-cell board-readable-content${cell.squareShade ? ` is-${cell.squareShade}` : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}`}
+          <button type="button" disabled={disabled}
+            aria-label={cellLabel(cell)} aria-pressed={cell.selected}
+            onClick={() => onPositionPress(cell.position)}
+            className={`compact-chess-overview-cell board-readable-content ${cell.feedback ?? ''}${cell.squareShade ? ` is-${cell.squareShade}` : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
           >
             {cell.pieceGlyph}
-          </span>
+            {badge(cell)}
+          </button>
         ))}
       </div>
 
@@ -74,7 +80,7 @@ export function CompactChessView({
                   onClick={() => onPositionPress(cell.position)}
                 >
                   <span aria-hidden="true">{cell.captureDestination ? '⚔' : '◇'}</span>
-                  <small>{squareName(cell.position)}</small>
+                  {badge(cell)}
                 </button>
               ))}
             </div>
@@ -94,7 +100,7 @@ export function CompactChessView({
                   onClick={() => onPositionPress(cell.position)}
                 >
                   <span aria-hidden="true">{cell.pieceGlyph}</span>
-                  <small>{squareName(cell.position)}</small>
+                  {badge(cell)}
                 </button>
               ))}
             </div>

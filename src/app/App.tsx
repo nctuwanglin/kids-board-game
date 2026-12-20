@@ -211,6 +211,7 @@ export function App({
   if (screen.page === 'play') {
     return withNetworkStatus(
       <GameScreen
+        startedByUser
         key={`${screen.gameId}:${screen.mode}:${screen.lessonId ?? 'free'}`}
         data={appData}
         gameId={screen.gameId}

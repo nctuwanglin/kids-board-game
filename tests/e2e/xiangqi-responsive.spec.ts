@@ -171,7 +171,7 @@ test('437px phone compact supports red selection and handoff with intact control
   await page.setViewportSize({ width: 437, height: 900 });
   await openXiangqi(page);
   await expect(page.getByRole('grid')).toHaveCount(0);
-  await expect(page.getByRole('img', { name: '象棋棋盤總覽' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '象棋棋盤總覽' })).toBeVisible();
   const pieces = page.getByRole('button', { name: /選擇紅方.*棋/ });
   await expect(pieces).toHaveCount(16);
   await expectXiangqiLayout(page, 'compact red turn');
@@ -242,6 +242,6 @@ test('437px compact terminal state keeps overview and replay card intact', async
   ], 'second');
   await openXiangqi(page);
   await expect(page.getByRole('status', { name: '棋局結束' })).toContainText('紅方獲勝');
-  await expect(page.getByRole('img', { name: '象棋棋盤總覽' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '象棋棋盤總覽' })).toBeVisible();
   await expectXiangqiLayout(page, 'compact terminal');
 });

@@ -77,7 +77,7 @@ it('opens 城堡山谷 modes and all four catalog-driven pictorial stages', asyn
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /城堡山谷/ }));
-  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '選關卡／自由對局' })).toBeVisible();
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
 
@@ -405,7 +405,7 @@ it('uses a 48px direct board at 390px and compact 48px controls below it', () =>
     <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
   );
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  expect(screen.getByRole('img', { name: '西洋棋棋盤總覽' })).toBeVisible();
+  expect(screen.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
   const pieces = screen.getAllByRole('button', { name: /選擇白方.*棋/ });
   expect(pieces).toHaveLength(16);
   expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);

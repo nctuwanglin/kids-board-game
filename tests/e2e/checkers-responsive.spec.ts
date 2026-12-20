@@ -80,9 +80,9 @@ test('623px phone portrait uses non-overlapping compact 48px controls without ov
   await openFullLocalCheckers(page, true);
 
   await expect(page.getByRole('grid', { name: '跳棋星形棋盤' })).toHaveCount(0);
-  const overview = page.getByRole('img', { name: '跳棋星形棋盤總覽' });
+  const overview = page.getByRole('group', { name: '跳棋星形棋盤總覽' });
   await expect(overview).toBeVisible();
-  await expect(overview.locator('button')).toHaveCount(0);
+  await expect(overview.locator('button')).toHaveCount(121);
 
   const pieces = page.getByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
   await expect(pieces).toHaveCount(10);
@@ -101,7 +101,7 @@ for (const viewport of [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
 ]) {
-  test(`${viewport.width}×${viewport.height} uses 121 direct non-overlapping 48px holes`, async ({ page }) => {
+  test(`${viewport.width}×${viewport.height} fits 121 holes and offers enlarged 48px targets`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openFullLocalCheckers(page);
 
@@ -109,9 +109,49 @@ for (const viewport of [
     await expect(board).toBeVisible();
     const holes = board.getByRole('gridcell');
     await expect(holes).toHaveCount(121);
+    await expectNoPositiveAreaOverlap(holes, 'fitted holes');
+    await expect(page.locator('.game-tools')).toBeInViewport({ ratio: 1 });
+    await expect(board).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: '放大棋洞' }).click();
     await expectTargetsAtLeast48(holes);
 
     await expectNoPositiveAreaOverlap(holes, 'direct holes');
     await expectNoHorizontalOverflow(page);
+  });
+}
+
+for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
+  test(`grapes and tools fit at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.getByRole('button', { name: /葡萄小園/ }).click();
+    await page.getByRole('button', { name: /馬上開始玩/ }).click();
+    await expect(page.locator('.grape-point')).toHaveCount(15);
+    await expect(page.locator('.grape-play')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.game-tools')).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const kingdom of ['將軍竹林', '彩虹池塘']) {
+  test(`${kingdom} opens at the top in phone portrait`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(kingdom) }).click();
+    await page.getByRole('button', { name: /馬上開始玩/ }).click();
+    for (const selector of ['.game-header', '.game-header button', '.coach-panel', '.board-panel [role="group"]']) {
+      const element = page.locator(selector);
+      await expect(element).toBeVisible();
+      expect((await element.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    }
+    const buttons = page.locator('.game-tools button');
+    await expect(buttons).toHaveCount(3);
+    let end = -14;
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(56);
+      expect(box.x - end).toBeGreaterThanOrEqual(14);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      end = box.x + box.width;
+    }
   });
 }

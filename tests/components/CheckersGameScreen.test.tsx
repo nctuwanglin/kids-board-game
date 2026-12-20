@@ -70,7 +70,7 @@ it('opens 彩虹池塘 modes and four catalog-driven pictorial stages', async ()
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /彩虹池塘/ }));
-  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '選關卡／自由對局' })).toBeVisible();
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
 
@@ -107,8 +107,7 @@ it('routes a full Chinese checkers lesson through single-player mode and returns
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /彩虹池塘/ }));
-  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
-  await user.click(screen.getByRole('button', { name: /動動腦/ }));
+  await user.click(screen.getByRole('button', { name: '選關卡／自由對局' }));
   await user.click(screen.getByRole('button', { name: /121 洞完整對局/ }));
   expect(screen.getByRole('grid', { name: '跳棋星形棋盤' })).toBeVisible();
 
@@ -189,7 +188,7 @@ it('exposes 48px direct star holes without overlapping grid targets at 624px and
   expect(appCss).toMatch(/\.checkers-board \.board-cell[\s\S]*?width: var\(--checkers-hole-size\)/);
 });
 
-it('keeps phone portrait playable through a non-interactive overview and 48px trays', () => {
+it('keeps phone portrait playable through a interactive overview and 48px trays', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   const storage = new MemoryStorage();
   const { container } = render(
@@ -197,14 +196,16 @@ it('keeps phone portrait playable through a non-interactive overview and 48px tr
   );
 
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  expect(screen.getByRole('img', { name: '跳棋星形棋盤總覽' })).toBeVisible();
+  expect(screen.getByRole('group', { name: '跳棋星形棋盤總覽' })).toBeVisible();
   expect(container.querySelectorAll('.checkers-overview-hole')).toHaveLength(121);
   const pieces = screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
   expect(pieces).toHaveLength(10);
   expect(pieces.every((button) => button.classList.contains('compact-checkers-target'))).toBe(true);
   expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
 
-  fireEvent.click(pieces[0]);
+  const badge = container.querySelector('.checkers-overview-hole .move-badge')!;
+  expect(badge.textContent).toBe(pieces[0]?.querySelector('.move-badge')?.textContent);
+  fireEvent.click(badge);
   expect(container.querySelectorAll('.checkers-overview-hole.is-selected')).toHaveLength(1);
   expect(screen.getByRole('button', { name: '換一顆玻璃珠' })).toBeVisible();
   const destinations = screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ });
@@ -238,7 +239,7 @@ it('marks and turns the compact overview for only the second local player when e
     'data-board-orientation',
     'second-player',
   );
-  expect(screen.getByRole('img', { name: '跳棋星形棋盤總覽，第二位玩家方向' })).toBeVisible();
+  expect(screen.getByRole('group', { name: '跳棋星形棋盤總覽，第二位玩家方向' })).toBeVisible();
 });
 
 it('uses the same compact tray for a lesson with fewer pieces and supports changing selection', () => {

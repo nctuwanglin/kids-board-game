@@ -45,10 +45,11 @@ import {
   type ChessPromotion,
 } from '../../games/chess/rules';
 import type { Square } from 'chess.js';
-import { cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
+import { playMoveSfx, playSelectSfx, playIllegalSfx, playWinSfx, cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
 import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
+  startedByUser?: boolean;
   gameId?: GameId;
   mode: GameMode;
   npcDifficulty: NpcDifficulty;
@@ -368,6 +369,7 @@ function persistSession(
 }
 
 export function GameScreen({
+  startedByUser = false,
   gameId = 'reversi',
   mode,
   npcDifficulty,
@@ -400,6 +402,7 @@ export function GameScreen({
   const [showHandoff, setShowHandoff] = useState(false);
   const viewportTooNarrowForJungle = useViewportAtMost(335);
   const jungleTooNarrow = gameId === 'jungle' && viewportTooNarrowForJungle;
+  const [largeHoles, setLargeHoles] = useState(false);
   const [compactCheckers, setCompactCheckers] = useState(
     () => gameId === 'checkers' && typeof window !== 'undefined' && window.innerWidth < 624,
   );
@@ -430,7 +433,7 @@ export function GameScreen({
   const [npcAttempt, setNpcAttempt] = useState(0);
   const cancelNpcRef = useRef<() => void>(() => undefined);
   const savedInitialReconciliation = useRef(false);
-  const userInteractedRef = useRef(false);
+  const userInteractedRef = useRef(startedByUser);
   const currentSettings = settings ?? openingData.settings;
   const currentPlayer = adapter.rules.currentPlayer(session.state);
   const npcOwnsTurn = mode === 'single'
@@ -456,13 +459,19 @@ export function GameScreen({
     };
   }, []);
 
+  const { sound, voice } = currentSettings;
+  const openingMessage = useRef(message);
   useEffect(() => {
-    if (!audioPrompt) return;
-    void playPrompt(audioPrompt.key, {
-      enabled: currentSettings.voice,
+    if (!sound || !voice) {
+      cancelPrompt();
+      return;
+    }
+    if (!audioPrompt && !startedByUser) return;
+    void playPrompt(audioPrompt?.key ?? 'choose-move', {
+      copy: audioPrompt ? undefined : openingMessage.current,
       userInteracted: userInteractedRef.current,
     });
-  }, [audioPrompt, currentSettings.voice]);
+  }, [audioPrompt, sound, voice, startedByUser]);
 
   useEffect(() => () => cancelPrompt(), []);
 
@@ -522,6 +531,12 @@ export function GameScreen({
     if (!result.ok) {
       setMessage(result.message);
       onStorageUnavailable?.();
+    }
+    if (result.newRewardIds.length > 0 || (completedMove && nextSession.result.winner
+      && (mode === 'local-two-player' || nextSession.result.winner === 'first'))) {
+      playWinSfx(sound);
+    } else if (completedMove) {
+      playMoveSfx(sound);
     }
     if (result.newRewardIds.length > 0) {
       setRewardFeedback(result.newRewardIds.flatMap((id) => {
@@ -597,7 +612,15 @@ export function GameScreen({
     paused, pendingPromotion, session, storage, npcAttempt,
   ]);
 
+  const [illegalCell, setIllegalCell] = useState<Position | null>(null);
+  const [hinting, setHinting] = useState(false);
   const rejectMove = () => {
+    playIllegalSfx(sound);
+    setShowLegalMoves(true);
+    if (!session.selected) {
+      const source = adapter.hintPosition?.(session.state);
+      if (source) setSession({ ...session, selected: source });
+    }
     setShakeMarker((marker) => marker + 1);
     announcePrompt(illegalPromptFor(adapter));
   };
@@ -610,6 +633,7 @@ export function GameScreen({
       return;
     }
     setPendingPromotion(null);
+    setHinting(false);
     setShakeMarker(0);
     const completedMove = {
       beforeState: session.state,
@@ -634,9 +658,12 @@ export function GameScreen({
 
   const handleCellPress = (position: Position) => {
     if (gameFinished || jungleTooNarrow || pendingPromotion || paused || npcOwnsTurn || showHandoff) return;
+    setIllegalCell(position);
+    setHinting(false);
     if (adapter.requiresSelection
       && (adapter.canSelect?.(session.state) ?? true)
       && adapter.rules.playerAt(session.state, position) === currentPlayer) {
+      playSelectSfx(sound);
       const nextSession = selectPosition(session, position);
       setSession(nextSession);
       setShowLegalMoves(nextSession.selected !== null);
@@ -674,6 +701,7 @@ export function GameScreen({
     if (session.result.status !== 'playing') return;
     const nextSession = undoTurn(session);
     setSession(nextSession);
+    setHinting(false);
     setShakeMarker(0);
     setPendingPromotion(null);
     setShowLegalMoves(true);
@@ -685,7 +713,8 @@ export function GameScreen({
     setShakeMarker(0);
     setShowLegalMoves(true);
     const hintPosition = adapter.hintPosition?.(session.state);
-    if (hintPosition) setSession(selectPosition(session, hintPosition));
+    if (hintPosition) setSession({ ...session, selected: hintPosition });
+    setHinting(true);
     announcePrompt(legalPromptFor(adapter, currentPlayer));
     const data = appDataRef.current;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
@@ -716,6 +745,7 @@ export function GameScreen({
     setSessionHintCount(0);
     setPaused(false);
     setPendingPromotion(null);
+    setHinting(false);
     setShakeMarker(0);
     setShowLegalMoves(!lesson);
     setMessage(lesson
@@ -728,8 +758,20 @@ export function GameScreen({
     });
   };
 
+  const board = adapter.cells(session, showLegalMoves);
+  const hint = hinting && (adapter.hintDestination?.(session.state)
+    ?? board.find(cell => cell.legalDestination)?.position);
+  const parity = shakeMarker % 2 ? 'odd' : 'even';
+  const cells = board.map(cell => {
+    const at = (p: Position) => p.row === cell.position.row && p.col === cell.position.col;
+    const feedback = hint && (at(hint) || cell.selected) ? 'hint-cell'
+      : shakeMarker && illegalCell && at(illegalCell) ? `shake-${parity}`
+      : shakeMarker && cell.legalDestination ? `flash-${parity}` : '';
+    return { ...cell, feedback };
+  });
+
   return (
-    <main className={`game-screen game-screen-${adapter.id}`}>
+    <main className={`game-screen game-screen-${adapter.id}${largeHoles && !compactCheckers ? " large-holes" : ""}`}>
       <header className="game-header">
         <button className="quiet-button" type="button" onClick={handleExit}>← 回森林地圖</button>
         <h1>{adapter.title}</h1>
@@ -743,6 +785,16 @@ export function GameScreen({
             <span aria-hidden="true" className="coach-rabbit">🐰</span>
             <span>{message}</span>
           </p>
+          <button className="replay" type="button" aria-label="重聽語音提示"
+            disabled={!sound || !voice} onClick={() => void playPrompt('choose-move', {
+              copy: message, enabled: sound && voice, userInteracted: true,
+            })}>🔊 重聽</button>
+          {gameId === 'checkers' && !compactCheckers && (
+            <button type="button" className="quiet-button" aria-pressed={largeHoles}
+              onClick={() => setLargeHoles(!largeHoles)}>
+              {largeHoles ? '看完整棋盤' : '放大棋洞'}
+            </button>
+          )}
           {npcError && npcOwnsTurn && !paused && (
             <div role="alert" className="npc-error">
               <p>{npcError}</p>
@@ -760,6 +812,7 @@ export function GameScreen({
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || jungleTooNarrow}
               onClick={() => {
                 setShowLegalMoves(true);
+                setHinting(false);
                 setShakeMarker(0);
                 announcePrompt(legalPromptFor(adapter, currentPlayer));
               }}
@@ -775,6 +828,7 @@ export function GameScreen({
           {gameId === 'morris' && <MorrisStatus state={session.state} />}
           {gameId === 'grape' ? (
             <GrapeBoard key={`${sessionId}:${JSON.stringify(session.state)}:${session.history.length}`}
+              onSelect={() => playSelectSfx(sound)} onIllegal={rejectMove}
               state={grapeRules.deserialize(session.state)}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
               rotated={boardRotated} hintCount={sessionHintCount} onMove={completeMove} />
@@ -786,7 +840,7 @@ export function GameScreen({
             </div>
           ) : compactCheckers ? (
             <CompactCheckersView
-              cells={adapter.cells(session, showLegalMoves)}
+              cells={cells}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
               rotated={boardRotated}
@@ -794,7 +848,7 @@ export function GameScreen({
             />
           ) : compactChess ? (
             <CompactChessView
-              cells={adapter.cells(session, showLegalMoves)}
+              cells={cells}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
               rotated={boardRotated}
@@ -802,14 +856,14 @@ export function GameScreen({
             />
           ) : compactXiangqi ? (
             <CompactXiangqiView
-              cells={adapter.cells(session, showLegalMoves)}
+              cells={cells}
               currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
               rotated={boardRotated}
               onPositionPress={handleCellPress}
             />
           ) : <BoardView
-            cells={adapter.cells(session, showLegalMoves)}
+            cells={cells}
             disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
             rotated={boardRotated}
             size={adapter.cols(session.state)}
@@ -837,7 +891,7 @@ export function GameScreen({
         <footer className={`game-tools${moveHintsEnabled ? '' : ' game-tools--without-hint'}`}>
         {moveHintsEnabled && (
           <button aria-label="小兔子提示" type="button" disabled={npcOwnsTurn || gameFinished} onClick={handleHint}>
-            <span role="img" aria-label="提示燈籠">🏮</span><span>小兔子提示</span>
+            <span role="img" aria-label="提示燈籠">🏮</span><span>提示</span>
           </button>
         )}
         <button

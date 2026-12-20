@@ -1,6 +1,7 @@
 import type { Position } from '../../core/game/types';
 
 export interface BoardCellViewModel {
+  readonly feedback?: string;
   readonly position: Position;
   readonly piece: 'black' | 'white' | null;
   readonly pieceGlyph?: string;
@@ -35,7 +36,7 @@ interface BoardViewProps {
   onCellPress: (position: Position) => void;
 }
 
-function cellLabel(cell: BoardCellViewModel): string {
+export function cellLabel(cell: BoardCellViewModel): string {
   if (cell.legalDestination) return cell.legalLabel ?? '可以走到這裡';
   if (cell.label) return cell.label;
   const place = `第 ${cell.position.row + 1} 列第 ${cell.position.col + 1} 格`;
@@ -60,7 +61,7 @@ export function BoardView({
   return (
     <div
       aria-label={`${boardLabel}${rotated ? '，第二位玩家方向' : ''}`}
-      className={`${boardClassName} board-size-${size}${target48 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}${shakeMarker > 0 ? ` shake shake-${shakeMarker % 2 === 0 ? 'even' : 'odd'}` : ''}`}
+      className={`${boardClassName} board-size-${size}${target48 ? ' board-target-48' : ''}${rotated ? ' board-rotated' : ''}`}
       data-target-cell-size={target48 ? '48px' : undefined}
       data-board-columns={cols}
       data-board-rows={rows}
@@ -79,7 +80,7 @@ export function BoardView({
         <button
           aria-label={cellLabel(cell)}
           aria-pressed={cell.selected}
-          className={`board-cell${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.palaceLine ? ` xiangqi-palace-${cell.palaceLine}` : ''}${cell.riverBoundary ? ' xiangqi-river-boundary' : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
+          className={`board-cell ${cell.feedback ?? ''}${cell.terrain ? ` terrain-${cell.terrain}` : ''}${cell.terrainOwner ? ` terrain-owner-${cell.terrainOwner}` : ''}${cell.squareShade ? ` chess-square-${cell.squareShade}` : ''}${cell.palaceLine ? ` xiangqi-palace-${cell.palaceLine}` : ''}${cell.riverBoundary ? ' xiangqi-river-boundary' : ''}${cell.legalDestination ? ' legal-cell' : ''}${cell.captureDestination ? ' capture-cell' : ''}${cell.checkedKing ? ' checked-king-cell' : ''}`}
           disabled={disabled}
           key={`${cell.position.row}-${cell.position.col}`}
           role="gridcell"
@@ -101,7 +102,9 @@ export function BoardView({
           )}
           {cell.pieceGlyph && (
             <span aria-hidden="true" className={cell.pieceClassName}>
-              <span className="piece-glyph board-readable-content">{cell.pieceGlyph}</span>
+              <span className="piece-glyph board-readable-content">{cell.pieceClassName?.startsWith('animal-')
+                ? <>{cell.pieceGlyph.slice(0, -1)}<small>{cell.pieceGlyph.slice(-1)}</small></>
+                : cell.pieceGlyph}</span>
               {cell.pieceSideCue && (
                 <span className="side-cue board-readable-content">{cell.pieceSideCue}</span>
               )}

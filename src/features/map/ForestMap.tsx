@@ -57,6 +57,15 @@ export function ForestMap({
         </p>
         <h1>琪琪森林</h1>
         <p>選一個王國開始玩棋吧！</p>
+        <button
+          aria-label="家長專區"
+          className="parent-entry"
+          data-target-size="48px"
+          type="button"
+          onClick={onOpenParentArea}
+        >
+          <span aria-hidden="true">📖</span>
+        </button>
       </header>
       <UpdateBanner notice={pwaNotice} onOpen={onOpenParentArea} />
 
@@ -68,17 +77,6 @@ export function ForestMap({
       >
         <span aria-hidden="true">🐰🏡</span>
         <span><strong>我的樹屋</strong><small>看看故事貼紙</small></span>
-      </button>
-
-      <button
-        aria-label="家長專區"
-        className="parent-entry"
-        data-target-size="48px"
-        type="button"
-        onClick={onOpenParentArea}
-      >
-        <span aria-hidden="true">📖</span>
-        <span><strong>家長專區</strong><small>查看進度與設定</small></span>
       </button>
 
       <section className="kingdom-grid" aria-label="七個棋盤王國">

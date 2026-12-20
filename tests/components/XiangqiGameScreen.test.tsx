@@ -76,7 +76,7 @@ it('opens 將軍竹林 modes and all four catalog-driven pictorial stages', asyn
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /將軍竹林/ }));
-  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '選關卡／自由對局' })).toBeVisible();
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: '兩個人輪流玩' }));
 
@@ -144,7 +144,7 @@ it('uses a 48px direct board at the 438px boundary and compact 48px controls bel
     <GameScreen gameId="xiangqi" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
   );
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  expect(screen.getByRole('img', { name: '象棋棋盤總覽' })).toBeVisible();
+  expect(screen.getByRole('group', { name: '象棋棋盤總覽' })).toBeVisible();
   const pieces = screen.getAllByRole('button', { name: /選擇紅方.*棋/ });
   expect(pieces).toHaveLength(16);
   expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);

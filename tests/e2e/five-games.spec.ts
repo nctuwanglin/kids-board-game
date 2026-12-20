@@ -36,8 +36,7 @@ async function openSinglePlayer(
   game: (typeof GAMES)[number],
 ): Promise<void> {
   await page.getByRole('button', { name: game.kingdom }).click();
-  await page.getByRole('button', { name: '單人對森林夥伴' }).click();
-  await page.getByRole('button', { name: /動動腦/ }).click();
+  await page.getByRole('button', { name: '選關卡／自由對局' }).click();
   await page.getByRole('button', { name: game.activity }).click();
 }
 

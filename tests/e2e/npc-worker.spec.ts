@@ -11,8 +11,7 @@ const games = [
 ];
 async function open(page: Page, game = games[4]) {
   await page.getByRole('button', {name: game.kingdom}).click();
-  await page.getByRole('button', {name: '單人對森林夥伴'}).click();
-  await page.getByRole('button', {name: /動動腦/}).click();
+  await page.getByRole('button', {name: '選關卡／自由對局'}).click();
   await page.getByRole('button', {name: game.activity}).click();
 }
 async function childMove(page: Page, game = games[4]) {

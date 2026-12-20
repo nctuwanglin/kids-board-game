@@ -76,7 +76,7 @@ it('counter-rotates actual glyphs and Chinese labels in every rotated compact ov
   );
 
   for (const view of [checkers, chess, xiangqi]) {
-    const overview = view.container.querySelector('[role="img"]');
+    const overview = view.container.querySelector('[role="group"]');
     expect(overview?.querySelectorAll('.board-readable-content').length).toBeGreaterThan(0);
   }
   expect(xiangqi.container.querySelector('.compact-xiangqi-river'))

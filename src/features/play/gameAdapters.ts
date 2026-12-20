@@ -83,6 +83,7 @@ export interface GameAdapter {
   readonly lessonVoice: Readonly<Record<string, string>>;
   readonly turnLabel: (player: Player) => string;
   readonly statusMessage?: (state: unknown) => string | undefined;
+  readonly hintDestination?: (state: unknown) => Position | undefined;
   readonly hintPosition?: (state: unknown) => Position | undefined;
   readonly stateFitsLesson: (state: unknown, lesson?: PlayLesson) => boolean;
   readonly cells: (
@@ -122,14 +123,14 @@ const XIANGQI_VIEW: Readonly<Record<XiangqiPieceType, {
 };
 
 const ANIMAL_VIEW: Readonly<Record<Animal, { glyph: string; name: string }>> = {
-  rat: { glyph: '鼠', name: '老鼠' },
-  cat: { glyph: '貓', name: '貓咪' },
-  dog: { glyph: '狗', name: '小狗' },
-  wolf: { glyph: '狼', name: '野狼' },
-  leopard: { glyph: '豹', name: '花豹' },
-  tiger: { glyph: '虎', name: '老虎' },
-  lion: { glyph: '獅', name: '獅子' },
-  elephant: { glyph: '象', name: '大象' },
+  rat: { glyph: '🐭鼠', name: '老鼠' },
+  cat: { glyph: '🐱貓', name: '貓咪' },
+  dog: { glyph: '🐶狗', name: '小狗' },
+  wolf: { glyph: '🐺狼', name: '野狼' },
+  leopard: { glyph: '🐆豹', name: '花豹' },
+  tiger: { glyph: '🐯虎', name: '老虎' },
+  lion: { glyph: '🦁獅', name: '獅子' },
+  elephant: { glyph: '🐘象', name: '大象' },
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -426,6 +427,7 @@ const jungleAdapter: GameAdapter = {
     'lesson.jungle.full': '走進對面的獸穴，或吃完對手的動物。',
   },
   turnLabel: (player) => player === 'first' ? '綠方輪到你' : '金方輪到你',
+  hintPosition: state => jungleRules.legalMoves(requireJungleState(state))[0]?.from,
   stateFitsLesson: (state) => {
     const candidate = requireJungleState(state);
     return candidate.pieces.length === JUNGLE_ROWS
@@ -470,6 +472,10 @@ const checkersAdapter: GameAdapter = {
     'lesson.checkers.full': '把十顆玻璃珠都送進對面的三角池。',
   },
   turnLabel: (player) => player === 'first' ? '紅方輪到你' : '藍方輪到你',
+  hintPosition: state => {
+    const move = checkersRules.legalMoves(requireCheckersState(state))[0];
+    return move && toScreenPosition(move.from);
+  },
   stateFitsLesson: (state, lesson) => {
     const candidate = requireCheckersState(state);
     if (!candidate.pieces.every(({ coord }) => CHECKERS_COORDS.includes(coord))) return false;
@@ -656,6 +662,12 @@ const grapeAdapter: GameAdapter = {
   cells: () => [], moveAt: () => undefined,
 };
 
+function morrisHint(s: unknown) {
+  const state = requireMorrisState(s);
+  const legal = morrisRules.legalMoves(state);
+  return legal.find(m => morrisRules.result(morrisRules.applyMove(state, m)).winner === state.turn) ?? legal[0];
+}
+
 const morrisAdapter: GameAdapter = {
   id: 'morris', rules: eraseRules<MorrisState, MorrisMove>('morris', morrisRules, requireMorrisState, isMorrisMove),
   lessons: asLessons(LESSONS.morris), evaluate: (s, p) => evaluateMorris(requireMorrisState(s), p),
@@ -670,10 +682,12 @@ const morrisAdapter: GameAdapter = {
   turnLabel: p => p === 'first' ? '紅圈輪到你' : '藍三角輪到你',
   statusMessage: s => isMorrisPlacement(requireMorrisState(s)) ? '輪流放子，每人三顆。點一個空點。' : '棋子放好了！先點自己的棋，再沿線移到相鄰空點。',
   hintPosition: s => {
-    const state = requireMorrisState(s);
-    const legal = morrisRules.legalMoves(state);
-    const move = legal.find(m => morrisRules.result(morrisRules.applyMove(state, m)).winner === state.turn) ?? legal[0];
-    return move?.from === undefined ? undefined : {row: Math.floor(move.from / 3), col: move.from % 3};
+    const from = morrisHint(s)?.from;
+    return from === undefined ? undefined : { row: Math.floor(from / 3), col: from % 3 };
+  },
+  hintDestination: s => {
+    const to = morrisHint(s)?.to;
+    return to === undefined ? undefined : { row: Math.floor(to / 3), col: to % 3 };
   },
   stateFitsLesson: (s, lesson) => {
     const state = requireMorrisState(s);

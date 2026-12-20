@@ -257,7 +257,7 @@ it('opens mode selection for the Reversi kingdom', async () => {
 
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
 
-  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '選關卡／自由對局' })).toBeVisible();
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
 });
 
@@ -266,15 +266,14 @@ it('shows the automatic recommendation and starts 8×8 free play', async () => {
   render(<App storage={new MemoryStorage()} />);
 
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
-  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
 
   expect(screen.getByRole('heading', { name: '小兔子幫你選好了' })).toBeVisible();
   expect(screen.getByText('這是剛剛好的挑戰，下一局才會調整。')).toBeVisible();
   expect(screen.queryByRole('button', { name: /一起練習/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /動動腦/ })).toBeVisible();
+  expect(screen.getByText('動動腦')).toBeVisible();
   expect(screen.queryByRole('button', { name: /小小高手/ })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole('button', { name: /動動腦/ }));
+  await user.click(screen.getByRole('button', { name: '選關卡／自由對局' }));
   await user.click(screen.getByRole('button', { name: /8×8 自由對局/ }));
   expect(screen.getByRole('heading', { name: '黑白竹谷棋局' })).toBeVisible();
   expect(within(screen.getByRole('grid', { name: '黑白棋棋盤' })).getAllByRole('gridcell')).toHaveLength(64);
@@ -335,7 +334,7 @@ it('opens production Xiangqi modes instead of falling back to Reversi or an arri
   await user.click(screen.getByRole('button', { name: /將軍竹林/ }));
 
   expect(screen.getByRole('heading', { name: '象棋要怎麼玩？' })).toBeVisible();
-  expect(screen.getByRole('button', { name: '單人對森林夥伴' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '選關卡／自由對局' })).toBeVisible();
   expect(screen.getByRole('button', { name: '兩個人輪流玩' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: '抵達將軍竹林' })).not.toBeInTheDocument();
   expect(screen.queryByRole('grid', { name: '黑白棋棋盤' })).not.toBeInTheDocument();
@@ -345,7 +344,6 @@ it('shows a visible labeled picture cue for the recommended difficulty and game 
   const user = userEvent.setup();
   const app = render(<App storage={new MemoryStorage()} />);
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
-  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
 
   expect(screen.getByRole('img', { name: '思考松果' })).toBeVisible();
   expect(screen.queryByRole('img', { name: '練習樹苗' })).not.toBeInTheDocument();
@@ -368,11 +366,10 @@ it('shows the fixed parent difficulty instead of applying an automatic recommend
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /黑白竹谷/ }));
-  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
 
   expect(screen.getByRole('heading', { name: '家長已選好難度' })).toBeVisible();
   expect(screen.getByText('每一局都用一起練習。')).toBeVisible();
-  expect(screen.getByRole('button', { name: /一起練習/ })).toBeVisible();
+  expect(screen.getByText('一起練習')).toBeVisible();
   expect(screen.queryByRole('button', { name: /小小高手/ })).not.toBeInTheDocument();
 });
 
@@ -713,7 +710,8 @@ it('keeps the board unchanged and gives polite feedback for an illegal cell', as
 
   expect(screen.getAllByLabelText(/黑棋$/)).toHaveLength(blackCount);
   expect(screen.getByText('這裡還不能放，看看珊瑚色的小果子。')).toBeVisible();
-  expect(container.querySelector('.reversi-board')).toHaveClass('shake');
+  expect(container.querySelector('.board-cell.shake-odd')).toBe(screen.getByLabelText('第 1 列第 1 格，空格'));
+  expect(container.querySelectorAll('.legal-cell.flash-odd')).toHaveLength(4);
 });
 
 it('uses the rabbit hint to reveal a legal destination and records it', async () => {
@@ -1257,4 +1255,44 @@ it('rejects mixed-size saved history and preserves unrelated save slots', () => 
   expect(screen.getAllByRole('gridcell')).toHaveLength(16);
   const unchanged = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
   expect(unchanged.savedGames['reversi:single:free']).toEqual({ untouched: true });
+});
+
+it('starts the first unlocked lesson directly and highlights a recommended placement', () => {
+  const storage = new MemoryStorage();
+  render(<App storage={storage} />);
+  fireEvent.click(screen.getByRole('button', { name: /三子花園/ }));
+  fireEvent.click(screen.getByRole('button', { name: /馬上開始玩/ }));
+  expect(screen.getByText(/任務：/)).toBeVisible();
+  expect(screen.getByRole('button', { name: '重聽語音提示' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: '小兔子提示' }));
+  expect(document.querySelectorAll('.legal-cell.hint-cell')).toHaveLength(1);
+});
+
+it('reads and replays the visible coach prompt after start and mutes both audio paths', () => {
+  const speak = vi.fn();
+  const context = vi.fn();
+  vi.stubGlobal('AudioContext', context);
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn(), getVoices: () => [] });
+  vi.stubGlobal('SpeechSynthesisUtterance', class extends EventTarget {
+    constructor(readonly text: string) { super(); }
+  });
+  try {
+    const settings = createDefaultAppData().settings;
+    const storage = new MemoryStorage();
+    const game = (sound: boolean) => (
+      <GameScreen startedByUser mode="local-two-player" npcDifficulty="practice"
+        settings={{ ...settings, sound }} storage={storage} />
+    );
+    const view = render(game(true));
+    expect(speak).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '重聽語音提示' }));
+    expect(speak).toHaveBeenCalledTimes(2);
+    expect(speak.mock.calls[1]?.[0].text).toBe('把棋放到珊瑚色的小果子上。');
+    view.rerender(game(false));
+    expect(screen.getByRole('button', { name: '重聽語音提示' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('第 1 列第 1 格，空格'));
+    expect(context).not.toHaveBeenCalled();
+    expect(speak).toHaveBeenCalledTimes(2);
+    view.unmount();
+  } finally { vi.unstubAllGlobals(); }
 });

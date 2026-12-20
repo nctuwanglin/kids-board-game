@@ -116,17 +116,17 @@ export function ModePicker({
   onBack,
   onStart,
 }: ModePickerProps) {
-  const [showLevels, setShowLevels] = useState(false);
+
   const [pendingMode, setPendingMode] = useState<PendingMode | null>(null);
   const difficulty = currentDifficulty(data, gameId);
   const level = NPC_LEVELS[difficulty];
 
+  const choices = lessonChoices(gameId);
+  const unlocked = new Set(getUnlockedLessons(data, gameId));
+  const completed = new Set(getCompletedLessons(data, gameId));
+  const nextLesson = choices.find(({ id }) => unlocked.has(id) && !completed.has(id));
+  const free = FREE_ACTIVITIES[gameId];
   if (pendingMode) {
-    const choices = lessonChoices(gameId);
-    const unlocked = new Set(getUnlockedLessons(data, gameId));
-    const completed = new Set(getCompletedLessons(data, gameId));
-    const nextLesson = choices.find(({ id }) => !completed.has(id));
-    const free = FREE_ACTIVITIES[gameId];
     return (
       <main className="mode-picker activity-picker">
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
@@ -198,21 +198,15 @@ export function ModePicker({
         </div>
       </header>
 
+      <button className="quick-start" type="button" onClick={() => onStart('single', difficulty, nextLesson?.id)}>
+        ▶ 馬上開始玩！
+      </button>
       <section className="mode-options" aria-label="選擇遊玩方式">
-        <button
-          className="mode-card"
-          type="button"
-          aria-label="單人對森林夥伴"
-          aria-expanded={showLevels}
-          onClick={() => setShowLevels(true)}
-        >
-          <span aria-hidden="true">{gameId === 'grape' || gameId === 'morris' ? '🐰' : gameId === 'jungle' ? '🦁'
-            : gameId === 'checkers' ? '🐸' : gameId === 'chess' ? '🦉'
-              : gameId === 'xiangqi' ? '🐘' : '🐼'}</span>
-          <strong>單人對森林夥伴</strong>
-          <small>和{gameId === 'grape' || gameId === 'morris' ? '小兔子' : gameId === 'jungle' ? '獅子'
-            : gameId === 'checkers' ? '青蛙' : gameId === 'chess' ? '貓頭鷹'
-              : gameId === 'xiangqi' ? '大象' : '熊貓'}輪流下棋</small>
+        <button className="mode-card" type="button" aria-label="選關卡／自由對局"
+          onClick={() => setPendingMode({ mode: 'single', difficulty })}>
+          <span aria-hidden="true">🚩</span>
+          <strong>選關卡／自由對局</strong>
+          <small>單人對森林夥伴</small>
         </button>
         <button
           className="mode-card"
@@ -226,23 +220,17 @@ export function ModePicker({
         </button>
       </section>
 
-      {showLevels && (
-        <section className="npc-levels" aria-label="森林夥伴難度">
-          <h2>{data.settings.npcDifficulty === 'auto' ? '小兔子幫你選好了' : '家長已選好難度'}</h2>
-          <p>{data.settings.npcDifficulty === 'auto'
-            ? '這是剛剛好的挑戰，下一局才會調整。'
-            : `每一局都用${level.label}。`}</p>
-          <button
-            className="level-button"
-            type="button"
-            onClick={() => setPendingMode({ mode: 'single', difficulty })}
-          >
-            <span className="level-cue" role="img" aria-label={level.cueLabel}>{level.cue}</span>
-            <strong>{level.label}</strong>
-            <small>{level.detail}</small>
-          </button>
-        </section>
-      )}
+      <section className="npc-levels" aria-label="森林夥伴難度">
+        <h2>{data.settings.npcDifficulty === 'auto' ? '小兔子幫你選好了' : '家長已選好難度'}</h2>
+        <p>{data.settings.npcDifficulty === 'auto'
+          ? '這是剛剛好的挑戰，下一局才會調整。'
+          : `每一局都用${level.label}。`}</p>
+        <div>
+          <span className="level-cue" role="img" aria-label={level.cueLabel}>{level.cue}</span>
+          <strong>{level.label}</strong>
+          <small>{level.detail}</small>
+        </div>
+      </section>
     </main>
   );
 }

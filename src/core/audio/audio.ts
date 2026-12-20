@@ -26,7 +26,7 @@ export const PROMPT_COPY = {
 export type PromptKey = keyof typeof PROMPT_COPY;
 export type AudioStatus = 'played' | 'disabled' | 'missing' | 'blocked';
 
-type SpeechEngine = Pick<SpeechSynthesis, 'cancel' | 'getVoices' | 'speak'>;
+type SpeechEngine = Pick<SpeechSynthesis, 'cancel' | 'getVoices' | 'speak'> & Partial<EventTarget>;
 
 interface PendingPrompt {
   readonly settle: (status: AudioStatus) => void;
@@ -38,6 +38,7 @@ const pendingPrompts = new WeakMap<SpeechEngine, PendingPrompt>();
 const PROMPT_EVENT_TIMEOUT_MS = 8_000;
 
 export interface AudioDependencies {
+  readonly copy?: string;
   readonly enabled?: boolean;
   readonly userInteracted?: boolean;
   readonly speechSynthesis?: SpeechEngine;
@@ -72,13 +73,16 @@ export async function playPrompt(
     ?? (typeof globalThis.SpeechSynthesisUtterance === 'undefined' ? undefined : browserUtterance);
   if (!speech || !createUtterance) return { status: 'missing' };
 
+  let waitForVoice = false;
   let utterance: SpeechSynthesisUtterance;
   try {
-    const voice = traditionalChineseVoice(speech.getVoices());
-    if (!voice) return { status: 'missing' };
-    utterance = createUtterance(PROMPT_COPY[key]);
+    const voices = speech.getVoices();
+    waitForVoice = !voices.length && !!speech.addEventListener;
+    const voice = traditionalChineseVoice(voices);
+    if (!voice && voices.length) return { status: 'missing' };
+    utterance = createUtterance(dependencies.copy ?? PROMPT_COPY[key]);
     utterance.lang = 'zh-TW';
-    utterance.voice = voice;
+    if (voice) utterance.voice = voice;
   } catch {
     return { status: 'blocked' };
   }
@@ -98,7 +102,22 @@ export async function playPrompt(
     const pending: PendingPrompt = {
       settle: (status) => settle(status),
     };
+    let delay: number | undefined;
+    const stopWaiting = () => {
+      window.clearTimeout(delay);
+      speech.removeEventListener?.('voiceschanged', speak);
+    };
+    const speak = () => {
+      stopWaiting();
+      if (settled) return;
+      try {
+        const voice = traditionalChineseVoice(speech.getVoices());
+        if (voice) utterance.voice = voice;
+        speech.speak(utterance);
+      } catch { settle('blocked'); }
+    };
     const cleanup = () => {
+      stopWaiting();
       window.clearTimeout(timeout);
       utterance.removeEventListener('start', onStart);
       utterance.removeEventListener('error', onError);
@@ -115,7 +134,10 @@ export async function playPrompt(
       utterance.addEventListener('start', onStart);
       utterance.addEventListener('error', onError);
       pendingPrompts.set(speech, pending);
-      speech.speak(utterance);
+      if (waitForVoice) {
+        delay = window.setTimeout(speak, 300);
+        speech.addEventListener?.('voiceschanged', speak);
+      } else speech.speak(utterance);
     } catch {
       settle('blocked');
     }
@@ -131,3 +153,30 @@ export function cancelPrompt(speech: SpeechEngine | undefined = browserSpeech())
     // Cancellation is best-effort; pending callers have already been settled safely.
   }
 }
+
+let context: AudioContext | undefined;
+
+function chime(enabled: boolean, notes: number[], duration: number) {
+  if (!enabled || typeof AudioContext === 'undefined') return;
+  try {
+    const audio = context ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume().catch(() => {});
+    notes.forEach((frequency, i) => {
+      const start = audio.currentTime + i * 0.12;
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(0.075, start + 0.008);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + duration);
+    });
+  } catch { /* Audio may be unavailable in embedded browsers. */ }
+}
+
+export const playSelectSfx = (enabled: boolean) => chime(enabled, [620], 0.09);
+export const playMoveSfx = (enabled: boolean) => chime(enabled, [440], 0.26);
+export const playIllegalSfx = (enabled: boolean) => chime(enabled, [220, 196], 0.15);
+export const playWinSfx = (enabled: boolean) => chime(enabled, [392, 494, 587, 784], 0.36);
