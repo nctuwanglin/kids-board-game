@@ -43,7 +43,7 @@ export function CompactChessView({
             className={`compact-chess-overview-cell board-readable-content${cell.squareShade ? ` is-${cell.squareShade}` : ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}${cell.captureDestination ? ' is-capture' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
           >
-            {cell.pieceGlyph}
+            {cell.pieceGlyph && <span className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span>}
           </span>
         ))}
       </div>
@@ -93,7 +93,7 @@ export function CompactChessView({
                   type="button"
                   onClick={() => onPositionPress(cell.position)}
                 >
-                  <span aria-hidden="true">{cell.pieceGlyph}</span>
+                  <span aria-hidden="true" className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span>
                   <small>{squareName(cell.position)}</small>
                 </button>
               ))}

@@ -47,7 +47,7 @@ export function CompactCheckersView({
             key={`${cell.position.row}-${cell.position.col}`}
             style={positionStyle(cell.position)}
           >
-            {cell.pieceGlyph ?? (cell.legalDestination ? '●' : '◌')}
+            {cell.pieceGlyph ? <span className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span> : (cell.legalDestination ? '●' : '◌')}
           </span>
         ))}
       </div>
@@ -97,7 +97,7 @@ export function CompactCheckersView({
                   type="button"
                   onClick={() => onPositionPress(cell.position)}
                 >
-                  <span aria-hidden="true">{cell.pieceGlyph}</span>
+                  <span aria-hidden="true" className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span>
                   <small>{index + 1}</small>
                 </button>
               ))}

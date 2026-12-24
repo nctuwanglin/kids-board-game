@@ -736,6 +736,7 @@ export function GameScreen({
       </header>
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
+          <div className={`scene scene-${adapter.id}`} aria-hidden="true" />
           <p className="current-player" aria-live="polite">
             {gameFinished ? '棋局結束' : npcOwnsTurn ? npcError ? '森林夥伴需要再試一次' : '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
           </p>

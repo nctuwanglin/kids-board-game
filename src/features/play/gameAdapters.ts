@@ -240,7 +240,7 @@ function jungleCells(
       position,
       piece: null,
       pieceGlyph: pieceView?.glyph,
-      pieceClassName: piece ? `animal-piece animal-${piece.player}` : undefined,
+      pieceClassName: piece ? `animal-piece animal-${piece.player} toy-${piece.animal}` : undefined,
       label: piece
         ? `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${piece.player === 'first' ? '綠方' : '金方'}${pieceView?.name}，${terrainName}`
         : `第 ${rowIndex + 1} 列第 ${colIndex + 1} 格，${terrainName}`,
@@ -306,7 +306,7 @@ function chessCells(
       position,
       piece: null,
       pieceGlyph: view ? (piece?.color === 'w' ? view.white : view.black) : undefined,
-      pieceClassName: piece ? `chess-piece chess-piece-${player}` : undefined,
+      pieceClassName: piece ? `chess-piece chess-piece-${player} toy-${piece.type}` : undefined,
       pieceSideCue: piece ? (player === 'first' ? '△' : '●') : undefined,
       label: piece ? `${square}，${sideName}${view?.name}棋` : `${square}，空格`,
       legalLabel: `可以走到這裡，${square}${piece ? `，吃掉${sideName}${view?.name}棋` : ' 空格'}`,

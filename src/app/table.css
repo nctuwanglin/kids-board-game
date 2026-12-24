@@ -1,0 +1,91 @@
+.game-screen::before {opacity:.92}
+.game-screen {--wood:repeating-linear-gradient(177deg,#99440008 0 2px,transparent 3px 9px),linear-gradient(105deg,#ffdc92,#ecab60 42%,#ffd795 77%,#e9a45a)}
+.game-header h1 {color:#643913;text-shadow:0 2px white;background:linear-gradient(#fffbe1,#ffdc94);padding:4px 18px;border-radius:50px;box-shadow:0 4px #a96331}
+.game-screen .game-layout {gap:18px}
+.game-layout .coach-panel,.game-layout .board-panel {
+ border-color:#9b5829;box-shadow:inset 0 3px 0 #fff6, inset 0 -3px #a5522738,0 5px #ad5e28,0 8px #78401f,0 14px 19px #38260f55;border-radius:26px
+}
+.game-layout .board-panel {background:var(--wood);padding-block:18px}
+.game-layout .coach-panel {align-self:center;background:linear-gradient(#fffef4,#ffe9bb);position:relative}
+.coach-panel .scene {border-radius:16px;box-shadow:0 3px #bc843c}
+.coach-panel .current-player {background:linear-gradient(#34825e,#17624f);box-shadow:0 3px #104737;justify-self:center}
+.rabbit-coach {color:#573514}
+.game-screen .game-tools {margin-top:24px}
+.game-screen .game-tools button {border:2px solid #995829;border-radius:22px;color:#653a1a;background:linear-gradient(#fffef8,#ffe9b4);box-shadow:inset 0 3px white,0 4px #b86a30,0 6px #733a1e,0 9px 10px #37241344;grid-template-columns:auto auto}
+.game-screen .game-tools button:enabled:active {transform:translateY(3px)}
+.game-tools [role=img]:not([aria-label=暫停樹樁]),.game-screen :is(.chess-piece,.animal-piece) .piece-glyph {
+ color:transparent;text-shadow:none;background:url('/tokens.webp') var(--icon) / 400% 400% no-repeat;
+ width:100%;height:100%;display:block;line-height:1;filter:drop-shadow(0 2px 1px #47210d66)
+}
+.game-screen .game-tools [role=img]:not([aria-label=暫停樹樁]) {width:32px;height:32px}
+.game-tools [aria-label=提示燈籠] {--icon:66.667% 100%}
+.game-tools [aria-label=悔棋腳印] {--icon:100% 100%}
+.game-tools [aria-label=暫停樹樁] {background:#f69451;color:white;border-radius:50%;box-shadow:0 3px #b55423}
+@media(min-width:800px){
+ .game-screen:not(.game-screen-checkers) .coach-panel {padding:12px 12px 20px;gap:18px}
+ .game-screen:not(.game-screen-checkers) .coach-panel .scene {aspect-ratio:3}
+ .game-screen-checkers .scene {display:none}
+}
+@media(max-width:799px){
+ .game-screen .coach-panel {padding:7px 10px;gap:6px}
+ .game-screen .coach-panel .scene {position:absolute;width:42%;right:8px;top:6px;max-width:126px}
+ .game-screen .current-player {justify-self:start;max-width:54%;padding:7px 10px}
+ .game-screen .rabbit-coach {min-height:40px;margin-top:8px}
+}
+@media(max-width:479px){
+ .game-screen .game-tools button {padding:5px;gap:2px;font-size:14px}
+ .game-screen .game-tools {grid-template-columns:1.4fr 1fr 1fr;gap:6px}
+ .game-screen .game-tools--without-hint {grid-template-columns:1fr 1fr}
+ .game-layout .board-panel {padding-block:12px;border-radius:16px}
+}
+.toy-rat {--icon:0% 0%}
+.toy-cat {--icon:33.333% 0%}
+.toy-dog {--icon:66.667% 0%}
+.toy-wolf {--icon:100% 0%}
+.toy-leopard {--icon:0% 33.333%}
+.toy-tiger {--icon:33.333% 33.333%}
+.toy-lion {--icon:66.667% 33.333%}
+.toy-elephant {--icon:100% 33.333%}
+.toy-p {--icon:0% 66.667%}
+.toy-r {--icon:33.333% 66.667%}
+.toy-n {--icon:66.667% 66.667%}
+.toy-b {--icon:100% 66.667%}
+.toy-q {--icon:0% 100%}
+.toy-k {--icon:33.333% 100%}
+.game-screen .chess-piece-second .piece-glyph {filter:grayscale(1) brightness(.43) contrast(1.7) drop-shadow(0 1px 1px white)}
+.compact-chess-overview-cell .chess-piece {width:100%;height:100%;position:absolute;inset:0}
+.compact-chess-overview-cell {position:relative}
+.compact-chess-piece .chess-piece {width:30px;height:30px}
+.game-screen .animal-piece {width:90%;border:3px solid #10604c;background:linear-gradient(#efffe0,#70dfa4);box-shadow:0 2px #12523c,0 4px 5px #41280966}
+.game-screen .animal-second {border-color:#b76a13;background:linear-gradient(#fffce5,#ffbf29);box-shadow:0 2px #a45b17,0 4px 5px #41280966}
+.board-panel :is(.jungle-board,.reversi-board,.chess-board,.xiangqi-board,.compact-chess-overview,.compact-xiangqi-overview,.morris-board,.checkers-board,.checkers-overview) {
+ border-color:#754124;box-shadow:0 0 0 3px #ffebad,0 5px 0 3px #ac5c26,0 11px 13px #65320166
+}
+.board-panel :is(.jungle-board,.reversi-board,.chess-board,.xiangqi-board) .board-cell:not(.legal-cell,[aria-pressed=true]) {box-shadow:inset 0 2px #ffffff61,inset 0 -3px #22110014}
+.chess-board .chess-square-dark,.compact-chess-overview-cell.is-dark {background:linear-gradient(#86b2ae,#619292)}
+.chess-board .chess-square-light,.compact-chess-overview-cell.is-light {background:linear-gradient(#fff0c6,#efd29c)}
+.reversi-board .board-cell {background:linear-gradient(145deg,#73c996,#45a580);border-color:#257458}
+.reversi-board .board-cell:nth-child(even) {background:linear-gradient(145deg,#82d19e,#57b382)}
+.reversi-board .disc {border:0;box-shadow:inset 0 2px 2px #fff9,inset 0 -4px 3px #34110033,0 3px #1c3c36,0 6px 5px #14382988}
+.jungle-board .terrain-water {background:radial-gradient(ellipse at 28% 25%,#e1ffff 3%,transparent 8%),linear-gradient(#87e6f5,#42b7df)}
+.xiangqi-board .board-cell {background-color:#ffdb98}
+.game-screen .xiangqi-piece,.game-screen .morris-piece {background-image:radial-gradient(ellipse at 35% 0%,white,transparent 57%),linear-gradient(transparent 60%,#c9771f33);box-shadow:inset 0 0 0 2px #fff9,inset 0 -4px 5px #a9511b44,0 3px #965020,0 5px 5px #47251166;text-shadow:0 1px white}
+.board-panel .morris-board {background:radial-gradient(#fff7d8,#ffdb98)}
+.morris-lines path {stroke:#ac6c38}
+.morris-board .board-cell::before {width:35%;height:auto;aspect-ratio:1;border-color:#ffe6b9;background:#d69551;box-shadow:inset 0 5px 7px #753a1c99}
+.morris-status,.grape-play .grape-rules {background:#fff6de;border-radius:18px;box-shadow:0 3px #b26635;padding:8px}
+.grape-board .grape-row {background:#80472340;border-radius:44px;width:fit-content;margin:auto;box-shadow:inset 0 4px 6px #6c370966}
+.grape-row .grape-point--empty:disabled {border-color:#854d38}
+.checkers-board .board-cell:not(.legal-cell) {border-color:#bcfaff;background:#50aec6;box-shadow:inset 0 6px 7px #12466488}
+.checkers-marble .piece-glyph {display:block;width:38px;height:38px;border-radius:50%;color:transparent;background:radial-gradient(circle at 32% 22%,white 3%,#ff887e 15%,#e43836 48%,#991423 79%,#ff7666)}
+.checkers-marble-second .piece-glyph {background:radial-gradient(circle at 32% 22%,white 3%,#8adfff 15%,#267eea 48%,#223796 79%,#6abdff)}
+.compact-checkers .checkers-marble {display:grid;width:100%;height:100%;place-items:center;font-size:0}
+.compact-checkers .piece-glyph {width:100%;height:auto;aspect-ratio:1;max-width:32px}
+.checkers-overview-hole:not(.is-legal) {background:#62b7ce;color:transparent;box-shadow:inset 0 3px 4px #09487088;border-color:#ddffff}
+.compact-xiangqi-overview-cell:is(.is-red,.is-black):not(.is-check) {
+ background:radial-gradient(circle at 50% 46%,#fff8dc 30%,#ffd092 53%,currentColor 56% 61%,#af6933 63% 66%,transparent 68%);text-shadow:0 1px white
+}
+.game-screen :is(.compact-checkers-controls,.compact-xiangqi-controls,.compact-chess-controls) {background:linear-gradient(#fffbea,#ffe7bc);border-color:#ab6533}
+.game-screen :is(.compact-xiangqi-piece,.compact-chess-piece,.compact-checkers-piece) {box-shadow:inset 0 3px white,0 3px #ae723f,0 6px 6px #ab6b3138}
+.game-screen .morris-board .forest-berry::before {display:none}
+.game-screen .morris-board .forest-berry {background:radial-gradient(circle at 40% 30%,#f7ffca,#afdf75);box-shadow:0 3px #658c38}
