@@ -15,30 +15,11 @@ type ForestMapProps = {
 };
 
 function KingdomSignature({ gameId }: { gameId: GameId }) {
-  switch (gameId) {
-    case 'morris':
-      return <span aria-label="三子棋連線圖案" className="kingdom-signature" role="img">○—○—○</span>;
-    case 'grape':
-      return <span aria-label="葡萄棋圖案" className="kingdom-signature" role="img">🍇</span>;
-    case 'xiangqi':
-      return (
-        <span aria-label="象棋棋子圖案" className="kingdom-signature kingdom-signature--xiangqi" role="img">
-          <span>帥</span><span>兵</span>
-        </span>
-      );
-    case 'chess':
-      return <span aria-label="西洋棋棋子圖案" className="kingdom-signature kingdom-signature--chess" role="img">♞ ♜</span>;
-    case 'checkers':
-      return (
-        <span aria-label="跳棋彩色彈珠圖案" className="kingdom-signature kingdom-signature--checkers" role="img">
-          <span>●</span><span>●</span><span>●</span>
-        </span>
-      );
-    case 'jungle':
-      return <span aria-label="鬥獸棋森林圖案" className="kingdom-signature kingdom-signature--jungle" role="img">🌿 🪨 💧</span>;
-    case 'reversi':
-      return <span aria-label="黑白棋圓棋圖案" className="kingdom-signature kingdom-signature--reversi" role="img">● ○</span>;
-  }
+  const labels = {
+    xiangqi: '象棋棋子圖案', chess: '西洋棋棋子圖案', checkers: '跳棋彩色彈珠圖案',
+    jungle: '鬥獸棋森林圖案', reversi: '黑白棋圓棋圖案', grape: '葡萄棋圖案', morris: '三子棋連線圖案',
+  };
+  return <span role="img" aria-label={labels[gameId]} className={`scene scene-${gameId}`} />;
 }
 
 export function ForestMap({
@@ -55,10 +36,7 @@ export function ForestMap({
           <span aria-hidden="true">🐰</span>
           小兔子棋手
         </p>
-        <h1>琪琪森林</h1>
-        <p>選一個王國開始玩棋吧！</p>
-      </header>
-      <UpdateBanner notice={pwaNotice} onOpen={onOpenParentArea} />
+        <div className="map-tools">
 
       <button
         className="treehouse-entry"
@@ -66,8 +44,8 @@ export function ForestMap({
         type="button"
         onClick={onOpenTreehouse}
       >
-        <span aria-hidden="true">🐰🏡</span>
-        <span><strong>我的樹屋</strong><small>看看故事貼紙</small></span>
+        <span aria-hidden="true" className="house-icon">🐰🏡</span>
+        <strong>我的樹屋</strong>
       </button>
 
       <button
@@ -78,8 +56,13 @@ export function ForestMap({
         onClick={onOpenParentArea}
       >
         <span aria-hidden="true">📖</span>
-        <span><strong>家長專區</strong><small>查看進度與設定</small></span>
+        <strong>家長專區</strong>
       </button>
+        </div>
+        <h1>琪琪森林</h1>
+        <p>選一個王國開始玩棋吧！</p>
+      </header>
+      <UpdateBanner notice={pwaNotice} onOpen={onOpenParentArea} />
 
       <section className="kingdom-grid" aria-label="七個棋盤王國">
         {GAME_CATALOG.map((game) => {
@@ -92,11 +75,10 @@ export function ForestMap({
               type="button"
               onClick={() => onSelect(game.id)}
             >
-              <span aria-hidden="true" className="kingdom-icon">{game.icon}</span>
+              <KingdomSignature gameId={game.id} />
               <span className="kingdom-content">
-                <KingdomSignature gameId={game.id} />
                 <span className="kingdom-name">{game.name}</span>
-                <span className="kingdom-detail">{game.gameName}・{game.guide}嚮導</span>
+                <span className="kingdom-detail">{game.gameName}</span>
                 <span
                   aria-label={`${game.gameName}課程進度，完成 ${completedMilestones}／${lessonCount}`}
                   className="kingdom-progress"

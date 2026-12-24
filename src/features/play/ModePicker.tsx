@@ -128,7 +128,7 @@ export function ModePicker({
     const nextLesson = choices.find(({ id }) => !completed.has(id));
     const free = FREE_ACTIVITIES[gameId];
     return (
-      <main className="mode-picker activity-picker">
+      <main className={`mode-picker activity-picker scene-${gameId}`}>
         <button className="quiet-button" type="button" onClick={() => setPendingMode(null)}>
           ← 重選玩法
         </button>
@@ -188,7 +188,7 @@ export function ModePicker({
   }
 
   return (
-    <main className="mode-picker">
+    <main className={`mode-picker scene-${gameId}`}>
       <button className="quiet-button" type="button" onClick={onBack}>← 回森林地圖</button>
       <header className="mode-heading">
         <span aria-hidden="true" className="mode-rabbit">🐰</span>

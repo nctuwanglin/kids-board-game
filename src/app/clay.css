@@ -1,0 +1,125 @@
+/* One atlas, two columns and four rows. Keep the landscape behind the playing surface. */
+:root { --toys: url('/kingdoms.webp'); --cream:#fff9e7; --pine:#184f41; }
+.scene-xiangqi { --scene: 0% 0%; }
+.scene-chess { --scene: 100% 0%; }
+.scene-checkers { --scene: 0% 33.333%; }
+.scene-jungle { --scene: 100% 33.333%; }
+.scene-reversi { --scene: 0% 66.667%; }
+.scene-grape { --scene: 100% 66.667%; }
+.scene-morris { --scene: 0% 100%; }
+
+.forest-map, .mode-picker, .treehouse-screen, .game-screen {
+  isolation:isolate; position:relative; background:#cfe9af;
+  min-height:100vh; min-height:100dvh;
+}
+.forest-map::before, .mode-picker::before, .treehouse-screen::before, .game-screen::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background: url('/clearing.webp') center / cover no-repeat;
+}
+.game-screen::before { opacity:.29; }
+.mode-picker::before,.treehouse-screen::before { opacity:.69; }
+.forest-map { padding:18px 16px max(38px,env(safe-area-inset-bottom)); }
+.map-header { max-width:1160px; margin-bottom:19px; display:grid; align-items:center; grid-template-columns:1fr auto 1fr; }
+.map-header h1, .mode-heading h1, .treehouse-header h1, .game-header h1 {
+  font-family:"PingFang TC","Noto Sans TC",sans-serif;
+  color:var(--pine); font-weight:950;
+  text-shadow:0 2px 0 white,0 0 8px white;
+}
+.map-header h1 {
+  grid-area:1/2; font-size:clamp(2.7rem,4.5vw,4.2rem); letter-spacing:.065em;
+  color:#286b39; margin:0; line-height:1.3; paint-order:stroke fill;
+  -webkit-text-stroke: .14em #fffbe2;
+  text-shadow:0 .11em 0 #8c572c,0 .17em .18em #22472355;
+}
+.map-header p:last-child { grid-area:2/1/3/-1; justify-self:center; margin-top:8px; color:#123e33; font-weight:850; text-shadow:0 0 5px white,0 0 8px white,0 1px white; }
+.map-tools { grid-area:1/3; display:flex; justify-self:end; gap:10px; }
+.map-header .profile, .map-tools button {
+  background:var(--cream); border:3px solid white; border-radius:28px; color:var(--pine);
+  padding:3px 13px 3px 4px; box-shadow:0 4px #aa733c,0 8px 12px #203d2733;
+  font-weight:850; line-height:1.2; gap:7px; width:auto; min-height:50px; margin:0;
+  white-space:nowrap; display:flex; align-items:center; justify-self:start;
+}
+.map-tools button:first-child { background:linear-gradient(#fff59b,#ffc34d); color:#673509; }
+.map-tools .parent-entry {padding-left:12px;}
+.map-tools .parent-entry span:first-child {font-size:1.35rem;}
+.profile span,.map-tools .house-icon,.mode-rabbit,.coach-rabbit,.treehouse-rabbit {
+  display:inline-block; width:38px; height:38px; border-radius:50%;
+  background:var(--toys) 5.5% 100% / 600% 400%;
+  color:transparent; overflow:hidden; flex:none; box-shadow:0 0 0 2px white;
+}
+.map-tools .house-icon { background-position:88% 100%; }
+.mode-rabbit,.treehouse-rabbit { width:76px;height:76px; }
+.coach-rabbit { width:52px;height:52px; }
+.kingdom-grid { max-width:864px; gap:19px 24px; }
+.kingdom-card {
+  position:relative; display:block; border:4px solid var(--cream); border-radius:25px;
+  padding:0; overflow:hidden; background:var(--cream);
+  box-shadow:0 5px 0 #ba773c,0 7px 0 #814522,0 12px 17px #23452455;
+  transition:transform .16s ease;
+}
+.scene,.mode-heading::before {
+  display:block; width:100%; aspect-ratio:3; background:var(--toys) var(--scene) / 200% 400%;
+}
+.kingdom-content {
+  display:flex; padding:7px 12px 6px; gap:10px; align-items:center;
+  background:linear-gradient(#fffdf4,#ffedc9); flex-wrap:wrap;
+}
+.kingdom-name { color:#60360f; font-weight:900; letter-spacing:.035em; }
+.kingdom-detail { color:#295742; font-size:1rem; font-weight:800; }
+.kingdom-progress { margin:0 0 0 auto; gap:5px; background:#e9d6af; box-shadow:inset 0 2px 2px #65341544; }
+.kingdom-progress .progress-dot { border:1px solid #ad864e; background:#fff9ed; width:12px; height:12px; }
+.kingdom-progress .progress-dot--done {background:#46993f; border-color:#306737; box-shadow:inset 0 2px 2px #aff166;}
+.kingdom-card:last-child:nth-child(odd) {grid-column:1/-1; width:calc(50% - 12px); justify-self:center;}
+.map-tools button:active,.kingdom-card:active,.mode-card:active,.activity-card:enabled:active {transform:translateY(3px) scale(.985);}
+.forest-map button:focus-visible {outline:4px solid #142c74; outline-offset:5px;}
+.mode-heading,.treehouse-header > div,.next-lesson-hint,.npc-levels {
+  background:var(--cream); border-radius:24px; padding:16px; box-shadow:0 5px #9f6335;
+}
+.mode-heading { margin:16px auto 20px; flex-wrap:wrap; overflow:hidden; }
+.mode-heading::before { content:""; border-radius:16px; }
+.mode-heading > div {flex:1; min-width:140px;}
+.mode-heading .mode-rabbit {width:58px;height:58px;}
+.mode-heading h1 { font-size:clamp(1.35rem,4vw,2rem); }
+.mode-card,.activity-card,.level-button,.quiet-button,.game-tools button {
+  box-shadow:inset 0 3px 1px #ffffff99,0 4px #ab7340,0 7px 10px #48311230;
+}
+.mode-card[aria-expanded=true] {background:#ffe38c;}
+.treehouse-zone::before {
+  content:"";position:absolute; height:100%; aspect-ratio:3; left:50%; transform:translateX(-50%); top:0;
+  background:var(--toys) right bottom / 200% 400%;pointer-events:none;
+}
+.treehouse-zone .treehouse-canopy,.treehouse-zone .treehouse-cabin {display:none;}
+.board-panel,.coach-panel {background:#fff9ea;box-shadow:0 5px #cd995e,0 9px 14px #2f45242b;}
+.disc-black {background:radial-gradient(circle at 32% 24%,#747a89,#252831 44%,#10131a 83%);}
+.disc-white {background:radial-gradient(circle at 32% 24%,white,#fff9e7 48%,#cab792 90%);}
+.grape-point:not(.grape-point--empty):not([aria-pressed=true]) {
+  background:radial-gradient(circle at 32% 23%,#f9e7ff 2%,#bd78df 14%,#8736ac 43%,#521779 79%);
+  color:transparent; box-shadow:0 3px #41145b,0 5px 6px #55256155;
+}
+.morris-piece,.xiangqi-piece {background-image:linear-gradient(#ffffffa6,transparent 46%,#89430033);box-shadow:inset 0 2px 1px white,0 3px 0 #a97745,0 5px 5px #30190055;}
+.chess-piece,.checkers-marble,.jungle-animal {filter:drop-shadow(0 3px 1px #2d191253);}
+@media(max-width:960px){
+  .map-header {grid-template-columns:auto 1fr;}
+  .map-tools {grid-area:1/2;}
+  .map-header h1 {grid-area:2/1/3/-1;margin-top:10px;}
+  .map-header p:last-child {grid-row:3;}
+}
+@media(max-width:639px){
+  .kingdom-grid { max-width:420px; }
+  .kingdom-card:last-child:nth-child(odd) {width:100%;}
+  .forest-map {padding:12px 12px 36px;}
+  .map-header .profile,.map-tools button {font-size:.9rem; padding:3px 8px; gap:4px;}
+  .map-header .profile {font-size:0;padding:3px;gap:0;}
+  .profile span {width:40px;height:40px;}
+  .map-tools {gap:8px;}
+  .map-tools .house-icon {width:32px;height:32px;}
+  .kingdom-name {font-size:1.15rem;}
+  .kingdom-content {gap:6px;padding-inline:9px;}
+  .kingdom-progress {gap:4px;padding-inline:5px;}
+  .mode-heading {gap:10px;padding:12px;}
+  .mode-heading .mode-rabbit {width:46px;height:46px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .kingdom-card {transition:none;}
+  .coach-rabbit {animation:none;}
+}
