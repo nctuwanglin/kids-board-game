@@ -45,7 +45,7 @@ import {
   type ChessPromotion,
 } from '../../games/chess/rules';
 import type { Square } from 'chess.js';
-import { cancelPrompt, PROMPT_COPY, playPrompt, type PromptKey } from '../../core/audio/audio';
+import { cancelPrompt, PROMPT_COPY, coachPrompt, type PromptKey } from '../../core/audio/audio';
 import { RestReminder } from './RestReminder';
 
 export interface GameScreenProps {
@@ -457,12 +457,17 @@ export function GameScreen({
   }, []);
 
   useEffect(() => {
+    if (!currentSettings.voice || paused || gameFinished) {
+      cancelPrompt();
+      setAudioPrompt(null);
+      return;
+    }
     if (!audioPrompt) return;
-    void playPrompt(audioPrompt.key, {
+    coachPrompt(audioPrompt.key, {
       enabled: currentSettings.voice,
       userInteracted: userInteractedRef.current,
     });
-  }, [audioPrompt, currentSettings.voice]);
+  }, [audioPrompt, currentSettings.voice, paused, gameFinished]);
 
   useEffect(() => () => cancelPrompt(), []);
 

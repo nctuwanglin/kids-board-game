@@ -59,6 +59,53 @@ function traditionalChineseVoice(voices: readonly SpeechSynthesisVoice[]) {
     ?? voices.find(({ lang }) => lang.toLowerCase().startsWith('zh'));
 }
 
+// Reuse one media element so a touch can unlock subsequent NPC prompts on mobile.
+let player: HTMLAudioElement | undefined;
+let active: PromptKey | undefined;
+let queued: PromptKey | undefined;
+let last: PromptKey | undefined;
+let finishedAt = 0;
+let generation = 0;
+
+function recordedPrompt(key: PromptKey): void {
+  if (active) {
+    queued = key === active ? undefined : key;
+    return;
+  }
+  if (last === key && Date.now() - finishedAt < 1200) return;
+  const media = player;
+  if (!media) return;
+  const token = ++generation;
+  active = key;
+  const finish = () => {
+    if (token !== generation || !active) return;
+    active = undefined;
+    last = key;
+    finishedAt = Date.now();
+    const next = queued;
+    queued = undefined;
+    if (next) recordedPrompt(next);
+  };
+  media.onended = finish;
+  media.onerror = finish;
+  media.src = '/voice/' + key + '.mp3';
+  // Keep the text cue when autoplay is blocked, without a second, louder voice.
+  void media.play().catch(finish);
+}
+
+export function coachPrompt(key: PromptKey, settings: AudioDependencies): void {
+  if (!settings.enabled || !settings.userInteracted) return;
+  if (!player && typeof Audio !== 'undefined') {
+    const candidate = new Audio();
+    if (candidate.canPlayType('audio/mpeg')) player = candidate;
+  }
+  if (player) {
+    recordedPrompt(key);
+  } else {
+    void playPrompt(key, settings);
+  }
+}
+
 export async function playPrompt(
   key: PromptKey,
   dependencies: AudioDependencies = {},
@@ -79,6 +126,8 @@ export async function playPrompt(
     utterance = createUtterance(PROMPT_COPY[key]);
     utterance.lang = 'zh-TW';
     utterance.voice = voice;
+    utterance.rate = 0.9;
+    utterance.volume = 0.7;
   } catch {
     return { status: 'blocked' };
   }
@@ -123,6 +172,12 @@ export async function playPrompt(
 }
 
 export function cancelPrompt(speech: SpeechEngine | undefined = browserSpeech()): void {
+  generation++;
+  active = queued = last = undefined;
+  if (player) {
+    player.onended = player.onerror = null;
+    player.pause();
+  }
   if (!speech) return;
   pendingPrompts.get(speech)?.settle('blocked');
   try {
