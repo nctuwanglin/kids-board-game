@@ -125,10 +125,13 @@ export function findNpcMove<S, M>(
         };
         scores.push(scoredMove);
 
-        const currentBest = scores.reduce((best, candidate) => (
-          candidate.score > best.score ? candidate : best
-        ));
-        savedMove = currentBest.move;
+        // A partial deeper pass has not seen every move, so it may only replace
+        // the fallback while no depth has been searched in full.
+        if (depth === 1) {
+          savedMove = scores.reduce((best, candidate) => (
+            candidate.score > best.score ? candidate : best
+          )).move;
+        }
       }
 
       const bestScore = Math.max(...scores.map(({ score }) => score));
@@ -141,7 +144,7 @@ export function findNpcMove<S, M>(
     }
   } catch (error) {
     if (!(error instanceof SearchDeadlineReached)) throw error;
-    // Keep the best root candidate completed in the interrupted depth.
+    // Keep the choice from the last depth searched in full.
   }
 
   return savedMove;

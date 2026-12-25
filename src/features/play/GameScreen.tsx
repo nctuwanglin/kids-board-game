@@ -783,6 +783,14 @@ export function GameScreen({
       <div className="game-layout">
         <section className="coach-panel" aria-label="小兔子教練">
           <div className={`scene scene-${adapter.id}`} aria-hidden="true" />
+          {rewardFeedback.length > 0 && (
+            <div aria-live="polite" className="reward-feedback game-reward-feedback" role="status">
+              <span>新貼紙來了：{rewardFeedback.join('、')}。想看時再去我的樹屋。</span>
+              <button aria-label="關閉貼紙提示" type="button" onClick={() => setRewardFeedback([])}>
+                繼續玩
+              </button>
+            </div>
+          )}
           <p className="current-player" aria-live="polite">
             {gameFinished ? '棋局結束' : npcOwnsTurn ? npcError ? '森林夥伴需要再試一次' : '森林夥伴正在想' : adapter.turnLabel(currentPlayer)}
           </p>
@@ -891,14 +899,6 @@ export function GameScreen({
           />}
         </section>
       </div>
-      {rewardFeedback.length > 0 && (
-        <div aria-live="polite" className="reward-feedback game-reward-feedback" role="status">
-          <span>新貼紙來了：{rewardFeedback.join('、')}。想看時再去我的樹屋。</span>
-          <button aria-label="關閉貼紙提示" type="button" onClick={() => setRewardFeedback([])}>
-            繼續玩
-          </button>
-        </div>
-      )}
       {!jungleTooNarrow && (
         <footer className={`game-tools${moveHintsEnabled ? '' : ' game-tools--without-hint'}`}>
         {moveHintsEnabled && (

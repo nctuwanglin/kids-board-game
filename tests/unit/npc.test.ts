@@ -149,6 +149,38 @@ describe('generic NPC search', () => {
     expect(move).toBe('best');
   });
 
+  it('keeps the last fully searched choice when a deeper pass is cut short', () => {
+    type State = { readonly path: readonly string[]; readonly turn: Player };
+    const rules: GameRules<State, string> = {
+      id: 'interrupted-depth-test',
+      initialState: () => ({ path: [], turn: 'first' }),
+      currentPlayer: (state) => state.turn,
+      legalMoves: (state) => state.path.length === 0 ? ['weak', 'strong'] : ['reply'],
+      isSameMove: (left, right) => left === right,
+      applyMove: (state, move) => ({
+        path: [...state.path, move],
+        turn: state.turn === 'first' ? 'second' : 'first',
+      }),
+      result: () => ({ status: 'playing' }),
+      serialize: (state) => state,
+      deserialize: (value) => value as State,
+      playerAt: () => undefined,
+    };
+    let time = 0;
+    const move = findNpcMove(rules, rules.initialState(), {
+      difficulty: 'thinking',
+      // Time runs out right after the first, weaker move is scored at depth 2.
+      evaluate: (state) => {
+        if (state.path.length === 2) time = 1501;
+        return state.path[0] === 'strong' ? 10 : 1;
+      },
+      now: () => time,
+      deadlineMs: 1500,
+    });
+
+    expect(move).toBe('strong');
+  });
+
   it('rethrows unexpected evaluator failures', () => {
     expect(() => findNpcMove(flatRules, flatRules.initialState(), {
       difficulty: 'practice',
