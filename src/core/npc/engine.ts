@@ -1,4 +1,5 @@
 import type { GameId, GameRules, Player } from '../game/types';
+import { checkersHint, chessHint, xiangqiHint } from './hint';
 import { findNpcMove, type NpcDifficulty } from './search';
 import { xiangqiRules } from '../../games/xiangqi/rules';
 import { evaluateXiangqi } from '../../games/xiangqi/evaluate';
@@ -13,7 +14,8 @@ import { evaluateReversi } from '../../games/reversi/evaluate';
 import { grapeRules, evaluateGrape } from '../../games/grape/rules';
 import { morrisRules, evaluateMorris } from '../../games/morris/rules';
 
-export type NpcInput = {gameId: GameId; state: unknown; difficulty: NpcDifficulty};
+/** hint asks for a move to recommend to the child, not for the partner's own move. */
+export type NpcInput = {gameId: GameId; state: unknown; difficulty: NpcDifficulty; hint?: boolean};
 export type NpcRequest = NpcInput & {requestId: number};
 export type NpcResponse = {requestId: number; move: unknown} | {requestId: number; error: string};
 
@@ -34,6 +36,12 @@ const engines = {
   morris: engine(morrisRules, evaluateMorris),
 };
 
+const hints: Partial<Record<GameId, (state: unknown) => unknown>> = {
+  checkers: (state) => checkersHint(checkersRules.deserialize(state)),
+  chess: (state) => chessHint(chessRules.deserialize(state)),
+  xiangqi: (state) => xiangqiHint(xiangqiRules.deserialize(state)),
+};
+
 export function computeNpcResponse(input: unknown): NpcResponse {
   let requestId = -1;
   try {
@@ -43,7 +51,8 @@ export function computeNpcResponse(input: unknown): NpcResponse {
     requestId = request.requestId!;
     if (!request.gameId || !Object.prototype.hasOwnProperty.call(engines, request.gameId)) throw new Error('Unknown game');
     if (!['practice', 'thinking', 'expert'].includes(request.difficulty ?? '')) throw new Error('Unknown difficulty');
-    return {requestId, move: engines[request.gameId](request.state, request.difficulty!)};
+    const hint = request.hint ? hints[request.gameId] : undefined;
+    return {requestId, move: hint ? hint(request.state) : engines[request.gameId](request.state, request.difficulty!)};
   } catch {
     return {requestId, error: 'NPC 無法完成運算'};
   }

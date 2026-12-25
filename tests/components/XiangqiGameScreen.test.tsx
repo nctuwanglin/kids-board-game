@@ -189,7 +189,7 @@ it('isolates mode saves and locks local input during the black handoff', async (
   expect(screen.getAllByRole('gridcell')[0]).not.toBeDisabled();
 });
 
-it('supports hint, pause, check-only evasion, terminal winner, and replay', () => {
+it('supports hint, pause, check-only evasion, terminal winner, and replay', async () => {
   const storage = new MemoryStorage();
   const data = createDefaultAppData();
   const checked = createXiangqiState([
@@ -205,7 +205,7 @@ it('supports hint, pause, check-only evasion, terminal winner, and replay', () =
   );
   expect(screen.getByText(/帥被將軍了/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '小兔子提示' }));
-  expect(screen.getAllByLabelText(/可以走到這裡/).length).toBeGreaterThan(0);
+  expect((await screen.findAllByLabelText(/可以走到這裡/)).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: '暫停' }));
   expect(screen.getByRole('dialog', { name: '棋局暫停' })).toBeVisible();
   checkedView.unmount();

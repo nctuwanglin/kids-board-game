@@ -83,6 +83,8 @@ export interface GameAdapter {
   readonly lessonVoice: Readonly<Record<string, string>>;
   readonly turnLabel: (player: Player) => string;
   readonly statusMessage?: (state: unknown) => string | undefined;
+  /** Board squares of a move, so a suggested move can be pointed out. */
+  readonly movePositions?: (move: unknown) => { readonly from?: Position; readonly to: Position } | undefined;
   readonly hintDestination?: (state: unknown) => Position | undefined;
   readonly hintPosition?: (state: unknown) => Position | undefined;
   readonly stateFitsLesson: (state: unknown, lesson?: PlayLesson) => boolean;
@@ -366,6 +368,11 @@ function xiangqiCells(
   });
 }
 
+function boardMovePositions(move: unknown) {
+  return isRecord(move) && isPosition(move.from) && isPosition(move.to)
+    ? { from: move.from, to: move.to } : undefined;
+}
+
 const reversiAdapter: GameAdapter = {
   id: 'reversi',
   rules: eraseRules<ReversiState, ReversiMove>(
@@ -396,6 +403,7 @@ const reversiAdapter: GameAdapter = {
     return !lesson || size === requireReversiState(lesson.initialState).board.length;
   },
   cells: reversiCells,
+  movePositions: (move) => isPosition(move) ? { to: move } : undefined,
   moveAt: (_state, _selected, position) => position,
 };
 
@@ -427,6 +435,7 @@ const jungleAdapter: GameAdapter = {
     'lesson.jungle.full': '走進對面的獸穴，或吃完對手的動物。',
   },
   turnLabel: (player) => player === 'first' ? '綠方輪到你' : '金方輪到你',
+  movePositions: boardMovePositions,
   hintPosition: state => jungleRules.legalMoves(requireJungleState(state))[0]?.from,
   stateFitsLesson: (state) => {
     const candidate = requireJungleState(state);
@@ -472,6 +481,10 @@ const checkersAdapter: GameAdapter = {
     'lesson.checkers.full': '把十顆玻璃珠都送進對面的三角池。',
   },
   turnLabel: (player) => player === 'first' ? '紅方輪到你' : '藍方輪到你',
+  movePositions: (move) => {
+    const { from, to } = move as CheckersMove;
+    return { from: toScreenPosition(from), to: toScreenPosition(to) };
+  },
   hintPosition: state => {
     const move = checkersRules.legalMoves(requireCheckersState(state))[0];
     return move && toScreenPosition(move.from);
@@ -535,6 +548,10 @@ const chessAdapter: GameAdapter = {
   statusMessage: (state) => {
     const status = chessStatus(requireChessState(state));
     return status === 'check' ? '國王被將軍了！只走能保護國王的亮石板。' : undefined;
+  },
+  movePositions: (move) => {
+    const { from, to } = move as ChessMove;
+    return { from: squareToPosition(from), to: squareToPosition(to) };
   },
   hintPosition: (state) => {
     const move = chessRules.legalMoves(requireChessState(state))[0];
@@ -607,6 +624,7 @@ const xiangqiAdapter: GameAdapter = {
   statusMessage: (state) => xiangqiInCheck(
     requireXiangqiState(state), xiangqiRules.currentPlayer(requireXiangqiState(state)),
   ) ? `${xiangqiRules.currentPlayer(requireXiangqiState(state)) === 'first' ? '帥' : '將'}被將軍了！只能走解將的竹葉亮點。` : undefined,
+  movePositions: boardMovePositions,
   hintPosition: (state) => xiangqiRules.legalMoves(requireXiangqiState(state))[0]?.from,
   stateFitsLesson: (state, lesson) => {
     const candidate = requireXiangqiState(state);
@@ -681,6 +699,11 @@ const morrisAdapter: GameAdapter = {
   lessonVoice: Object.fromEntries(LESSONS.morris.map(l => [l.voiceKey, l.goal])),
   turnLabel: p => p === 'first' ? '紅圈輪到你' : '藍三角輪到你',
   statusMessage: s => isMorrisPlacement(requireMorrisState(s)) ? '輪流放子，每人三顆。點一個空點。' : '棋子放好了！先點自己的棋，再沿線移到相鄰空點。',
+  movePositions: (move) => {
+    const { from, to } = move as MorrisMove;
+    const at = (point: number) => ({ row: Math.floor(point / 3), col: point % 3 });
+    return { from: from === undefined ? undefined : at(from), to: at(to) };
+  },
   hintPosition: s => {
     const from = morrisHint(s)?.from;
     return from === undefined ? undefined : { row: Math.floor(from / 3), col: from % 3 };

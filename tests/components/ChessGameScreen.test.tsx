@@ -360,7 +360,7 @@ it('locks local Chess during handoff and supports pause, hint, check notice, and
   saveAppData(storage, data);
   render(<GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={storage} />);
 
-  fireEvent.click(screen.getByRole('button', { name: '小兔子提示' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '小兔子提示' })); });
   expect(screen.getAllByLabelText(/可以走到這裡/).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: '暫停' }));
   expect(screen.getByRole('dialog', { name: '棋局暫停' })).toBeVisible();

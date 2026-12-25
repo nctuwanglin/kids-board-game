@@ -72,7 +72,7 @@ export function CompactChessView({
               {destinations.map((cell) => (
                 <button
                   aria-label={`移動到${squareName(cell.position)}格${cell.captureDestination ? '並吃棋' : ''}`}
-                  className={`compact-chess-target compact-chess-destination${cell.captureDestination ? ' is-capture' : ''}`}
+                  className={`compact-chess-target compact-chess-destination${cell.captureDestination ? ' is-capture' : ''} ${cell.feedback ?? ''}`}
                   data-target-size="48px"
                   disabled={disabled}
                   key={`${cell.position.row}-${cell.position.col}`}

@@ -28,13 +28,15 @@
 }
 @media(max-width:799px){
  .game-screen .coach-panel {padding:7px 10px;gap:6px}
- .game-screen .coach-panel .scene {position:absolute;width:42%;right:8px;top:6px;max-width:126px}
+ /* Between the turn label and the replay button, never over either. */
+ .game-screen .coach-panel .scene {position:absolute;width:96px;right:92px;top:6px}
+ .game-screen .coach-panel :is(.current-player,.replay) {position:relative;z-index:1}
  .game-screen .current-player {justify-self:start;max-width:54%;padding:7px 10px}
  .game-screen .rabbit-coach {min-height:40px;margin-top:8px}
 }
 @media(max-width:479px){
  .game-screen .game-tools button {padding:5px;gap:2px;font-size:14px}
- .game-screen .game-tools {grid-template-columns:1.4fr 1fr 1fr;gap:6px}
+ .game-screen .game-tools {grid-template-columns:1.2fr 1fr 1fr;gap:14px}
  .game-screen .game-tools--without-hint {grid-template-columns:1fr 1fr}
  .game-layout .board-panel {padding-block:12px;border-radius:16px}
 }
@@ -96,7 +98,6 @@
  .game-screen.game-screen-chess .coach-panel {padding:4px 8px;gap:3px;line-height:1.2}
  .game-screen.game-screen-chess .current-player {padding:4px 10px}
  .game-screen.game-screen-chess .rabbit-coach {margin-top:0;font-size:.88rem}
- .game-screen.game-screen-chess .coach-panel .scene {width:96px;right:92px}
  .game-screen-chess .coach-rabbit {width:40px;height:40px}
  .game-screen-chess .lesson-goal {padding:3px 8px;font-size:.88rem}
  .game-screen-chess .game-layout .board-panel {padding-block:6px}

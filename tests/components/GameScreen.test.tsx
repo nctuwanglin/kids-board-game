@@ -170,7 +170,7 @@ it('retries a connectivity probe after its timeout', async () => {
   vi.unstubAllGlobals();
 });
 
-it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', () => {
+it('keeps coaching visible, speaks only after interaction, and respects voice off immediately', async () => {
   const speak = vi.fn();
   const cancel = vi.fn();
   const voice = { lang: 'zh-TW', name: '測試語音' } as SpeechSynthesisVoice;
@@ -203,7 +203,8 @@ it('keeps coaching visible, speaks only after interaction, and respects voice of
   const hint = screen.getByRole('button', { name: '小兔子提示' });
   fireEvent.pointerDown(hint);
   fireEvent.click(hint);
-  expect(screen.getByText('試著把這顆棋放到亮亮的格子')).toBeVisible();
+  expect(screen.getByText('小兔子正在幫你想一步好棋…')).toBeVisible();
+  expect(await screen.findByText('試著把這顆棋放到亮亮的格子')).toBeVisible();
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(speak).toHaveBeenCalledTimes(1);
   expect(speak.mock.calls[0]?.[0]).toMatchObject({
@@ -1257,7 +1258,7 @@ it('rejects mixed-size saved history and preserves unrelated save slots', () => 
   expect(unchanged.savedGames['reversi:single:free']).toEqual({ untouched: true });
 });
 
-it('starts the first unlocked lesson directly and highlights a recommended placement', () => {
+it('starts the first unlocked lesson directly and highlights a recommended placement', async () => {
   const storage = new MemoryStorage();
   render(<App storage={storage} />);
   fireEvent.click(screen.getByRole('button', { name: /三子花園/ }));
@@ -1265,7 +1266,7 @@ it('starts the first unlocked lesson directly and highlights a recommended place
   expect(screen.getByText(/任務：/)).toBeVisible();
   expect(screen.getByRole('button', { name: '重聽語音提示' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: '小兔子提示' }));
-  expect(document.querySelectorAll('.legal-cell.hint-cell')).toHaveLength(1);
+  await waitFor(() => expect(document.querySelectorAll('.legal-cell.hint-cell')).toHaveLength(1));
 });
 
 it('reads and replays the visible coach prompt after start and mutes both audio paths', () => {

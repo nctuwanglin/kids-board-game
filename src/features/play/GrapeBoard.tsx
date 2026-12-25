@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { GRAPES, grapeRules, type GrapeMove, type GrapeState } from '../../games/grape/rules';
 
-export function GrapeBoard({ state, disabled, rotated, hintCount, onSelect, onIllegal, onMove }: {
-  state: GrapeState; disabled: boolean; rotated: boolean; hintCount: number;
+export function GrapeBoard({ state, disabled, rotated, hintCount, hintTake, onSelect, onIllegal, onMove }: {
+  state: GrapeState; disabled: boolean; rotated: boolean; hintCount: number; hintTake?: readonly number[];
   onSelect?: () => void; onIllegal?: () => void;
   onMove: (move: GrapeMove) => void;
 }) {
@@ -17,8 +17,8 @@ export function GrapeBoard({ state, disabled, rotated, hintCount, onSelect, onIl
     previousHint.current = hintCount;
     if (disabled) return;
     setError({ id: -1, count: 0 });
-    const hint = legal.find(move => move.take.length < state.remaining.length) ?? legal[0];
-    if (hint) { setSelected(hint.take); setNotice('亮起來的葡萄可以一起摘，最後一顆要留心喔！'); }
+    const take = hintTake ?? (legal.find(move => move.take.length < state.remaining.length) ?? legal[0])?.take;
+    if (take) { setSelected([...take]); setNotice('亮起來的葡萄可以一起摘，最後一顆要留心喔！'); }
   }, [hintCount]);
   const toggle = (id: number) => {
     if (disabled) return;

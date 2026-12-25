@@ -73,7 +73,7 @@ export function CompactXiangqiView({
               {destinations.map((cell) => (
                 <button
                   aria-label={`移動到${pointName(cell.position)}${cell.captureDestination ? '並吃棋' : ''}`}
-                  className={`compact-xiangqi-target compact-xiangqi-destination${cell.captureDestination ? ' is-capture' : ''}`}
+                  className={`compact-xiangqi-target compact-xiangqi-destination${cell.captureDestination ? ' is-capture' : ''} ${cell.feedback ?? ''}`}
                   data-target-size="48px"
                   disabled={disabled}
                   key={`${cell.position.row}-${cell.position.col}`}

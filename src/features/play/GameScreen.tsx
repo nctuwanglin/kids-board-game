@@ -34,7 +34,7 @@ import {
 } from '../rewards/rewards';
 import { BoardView } from './BoardView';
 import { GrapeBoard } from './GrapeBoard';
-import { grapeRules } from '../../games/grape/rules';
+import { grapeRules, type GrapeMove } from '../../games/grape/rules';
 import { CompactCheckersView } from './CompactCheckersView';
 import { CompactChessView } from './CompactChessView';
 import { CompactXiangqiView } from './CompactXiangqiView';
@@ -147,6 +147,17 @@ function lessonSucceeded(
     );
   }
   return lesson.successPredicate(state);
+}
+
+/** In a lesson, a hint teaches that lesson: offer a move that completes it when only some moves do. */
+function lessonHintMove(adapter: GameAdapter, lesson: PlayLesson | undefined, state: unknown): unknown {
+  if (!lesson) return undefined;
+  const moves = adapter.rules.legalMoves(state);
+  const completing = moves.filter((move) => {
+    const afterState = adapter.rules.applyMove(state, move);
+    return lessonSucceeded(lesson, afterState, { beforeState: state, move, afterState });
+  });
+  return completing.length < moves.length ? completing[0] : undefined;
 }
 
 function makeSession(
@@ -619,6 +630,15 @@ export function GameScreen({
 
   const [illegalCell, setIllegalCell] = useState<Position | null>(null);
   const [hinting, setHinting] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ state: unknown; move: unknown } | null>(null);
+  const [hintsShown, setHintsShown] = useState(0);
+  const hintTask = useRef<ReturnType<typeof startNpcRequest> | null>(null);
+  const cancelHint = () => {
+    hintTask.current?.cancel();
+    hintTask.current = null;
+  };
+  // A suggestion only fits the position it was worked out for.
+  useEffect(() => cancelHint, [session.state]);
   const rejectMove = () => {
     playIllegalSfx(sound);
     setShowLegalMoves(true);
@@ -664,6 +684,7 @@ export function GameScreen({
   const handleCellPress = (position: Position) => {
     if (gameFinished || jungleTooNarrow || pendingPromotion || paused || npcOwnsTurn || showHandoff) return;
     setIllegalCell(position);
+    cancelHint();
     setHinting(false);
     if (adapter.requiresSelection
       && (adapter.canSelect?.(session.state) ?? true)
@@ -714,13 +735,45 @@ export function GameScreen({
     save(nextSession);
   };
 
-  const handleHint = () => {
-    setShakeMarker(0);
+  const showHint = (move?: unknown) => {
+    const positions = move === undefined ? undefined : adapter.movePositions?.(move);
+    const selected = positions ? positions.from : adapter.hintPosition?.(session.state);
+    setSuggestion(move === undefined ? null : { state: session.state, move });
+    if (selected) setSession({ ...session, selected });
     setShowLegalMoves(true);
-    const hintPosition = adapter.hintPosition?.(session.state);
-    if (hintPosition) setSession({ ...session, selected: hintPosition });
     setHinting(true);
+    setHintsShown((count) => count + 1);
     announcePrompt(legalPromptFor(adapter, currentPlayer));
+  };
+
+  const handleHint = () => {
+    if (hintTask.current) return;
+    setShakeMarker(0);
+    const lessonMove = lessonHintMove(adapter, lesson, session.state);
+    if (lessonMove !== undefined) {
+      showHint(lessonMove);
+    } else if (suggestion && suggestion.state === session.state) {
+      showHint(suggestion.move);
+    } else if (typeof Worker === 'undefined') {
+      showHint();
+    } else {
+      setHinting(false);
+      setMessage('小兔子正在幫你想一步好棋…');
+      const task = startNpcRequest({
+        gameId: adapter.id,
+        state: adapter.rules.serialize(session.state),
+        difficulty: 'thinking',
+        hint: true,
+      });
+      hintTask.current = task;
+      // A cancelled request belongs to an older position; any other failure still points at a legal move.
+      const settle = (move?: unknown) => {
+        if (hintTask.current !== task) return;
+        hintTask.current = null;
+        showHint(move);
+      };
+      task.result.then(settle, () => settle());
+    }
     const data = appDataRef.current;
     const progress = data.progress[adapter.id] ?? { completedLessons: [], hintCount: 0 };
     const nextHintCount = sessionHintCount + 1;
@@ -764,7 +817,10 @@ export function GameScreen({
   };
 
   const board = adapter.cells(session, showLegalMoves);
-  const hint = hinting && (adapter.hintDestination?.(session.state)
+  const suggestedMove = hinting && suggestion && suggestion.state === session.state ? suggestion.move : undefined;
+  const hint = hinting && ((suggestedMove === undefined
+    ? adapter.hintDestination?.(session.state)
+    : adapter.movePositions?.(suggestedMove)?.to)
     ?? board.find(cell => cell.legalDestination)?.position);
   const parity = shakeMarker % 2 ? 'odd' : 'even';
   const cells = board.map(cell => {
@@ -852,7 +908,7 @@ export function GameScreen({
               onSelect={() => playSelectSfx(sound)} onIllegal={rejectMove}
               state={grapeRules.deserialize(session.state)}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
-              rotated={boardRotated} hintCount={sessionHintCount} onMove={completeMove} />
+              rotated={boardRotated} hintCount={hintsShown} hintTake={(suggestedMove as GrapeMove | undefined)?.take} onMove={completeMove} />
           ) : jungleTooNarrow ? (
             <div aria-label="需要較寬的畫面" className="width-notice" role="status">
               <span aria-label="轉動畫面的小兔子" role="img">🐰↻</span>
