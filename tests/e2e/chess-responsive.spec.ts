@@ -189,7 +189,7 @@ test('375px compact white turn and handoff keep every control and panel intact',
   await page.setViewportSize({ width: 375, height: 812 });
   await openChess(page);
   await expect(page.getByRole('grid')).toHaveCount(0);
-  await expect(page.getByRole('img', { name: '西洋棋棋盤總覽' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
   const pieces = page.getByRole('button', { name: /選擇白方.*棋/ });
   await expect(pieces).toHaveCount(16);
   await expectChessLayout(page, 'compact white turn');
@@ -219,7 +219,7 @@ test('375px promotion dialog and underlying overview stay within the viewport', 
     pendingPromotion: { from: 'a7', to: 'a8' },
   });
   await openChess(page);
-  await expect(page.getByRole('img', { name: '西洋棋棋盤總覽' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: '選擇升變棋子' })).toBeVisible();
   await expect(page.locator('.promotion-choices button')).toHaveCount(4);
   await expectChessLayout(page, 'compact promotion');
@@ -229,7 +229,7 @@ test('375px terminal state keeps compact overview, controls, tools, and result c
   await page.setViewportSize({ width: 375, height: 812 });
   await seedChess(page, { fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 0 1' });
   await openChess(page);
-  await expect(page.getByRole('img', { name: '西洋棋棋盤總覽' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
   await expect(page.getByRole('status', { name: '棋局結束' })).toBeVisible();
   await expectChessLayout(page, 'compact terminal');
 });

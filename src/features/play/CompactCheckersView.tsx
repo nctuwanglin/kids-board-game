@@ -1,5 +1,5 @@
 import type { Player, Position } from '../../core/game/types';
-import type { BoardCellViewModel } from './BoardView';
+import { cellLabel, type BoardCellViewModel } from './BoardView';
 
 interface CompactCheckersViewProps {
   readonly cells: readonly BoardCellViewModel[];
@@ -28,6 +28,10 @@ export function CompactCheckersView({
     cell.pieceClassName?.includes(`checkers-marble-${currentPlayer}`)
   ));
   const destinations = cells.filter((cell) => cell.legalDestination);
+  const badge = (cell: BoardCellViewModel) => {
+    const number = (selected ? destinations : pieces).indexOf(cell) + 1;
+    return number ? <b aria-hidden="true" className={`move-badge badge-${number % 4}`}>{number}</b> : null;
+  };
   const playerName = currentPlayer === 'first' ? '紅方' : '藍方';
 
   return (
@@ -38,17 +42,19 @@ export function CompactCheckersView({
       <div
         aria-label={`跳棋星形棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
         className="checkers-overview"
-        role="img"
+        role="group"
       >
         {cells.map((cell) => (
-          <span
-            aria-hidden="true"
-            className={`checkers-overview-hole board-readable-content${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}`}
+          <button type="button" disabled={disabled}
+            aria-label={cellLabel(cell)} aria-pressed={cell.selected}
+            onClick={() => onPositionPress(cell.position)}
+            className={`checkers-overview-hole board-readable-content ${cell.feedback ?? ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
             style={positionStyle(cell.position)}
           >
             {cell.pieceGlyph ? <span className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span> : (cell.legalDestination ? '●' : '◌')}
-          </span>
+            {badge(cell)}
+          </button>
         ))}
       </div>
 
@@ -70,7 +76,7 @@ export function CompactCheckersView({
               {destinations.map((cell, index) => (
                 <button
                   aria-label={`移動到第 ${index + 1} 個水波洞`}
-                  className="compact-checkers-target compact-checkers-destination"
+                  className={`compact-checkers-target compact-checkers-destination ${cell.feedback ?? ''}`}
                   data-target-size="48px"
                   disabled={disabled}
                   key={`${cell.position.row}-${cell.position.col}`}
@@ -78,7 +84,7 @@ export function CompactCheckersView({
                   onClick={() => onPositionPress(cell.position)}
                 >
                   <span aria-hidden="true">◌</span>
-                  <small>{index + 1}</small>
+                  {badge(cell)}
                 </button>
               ))}
             </div>
@@ -98,7 +104,7 @@ export function CompactCheckersView({
                   onClick={() => onPositionPress(cell.position)}
                 >
                   <span aria-hidden="true" className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span>
-                  <small>{index + 1}</small>
+                  {badge(cell)}
                 </button>
               ))}
             </div>

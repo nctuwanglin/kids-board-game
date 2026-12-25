@@ -85,13 +85,13 @@ it('points the line lesson hint at the piece that can complete the line', () => 
   fireEvent.click(screen.getByRole('button', {name: '小兔子提示'}));
   expect(screen.getAllByRole('gridcell')[5]).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getAllByRole('gridcell')[2]).toHaveAccessibleName(/可以走到這裡/);
+  expect(screen.getAllByRole("gridcell")[2]).toHaveClass("hint-cell");
 });
 
 it('lets the NPC respond to a placement', async () => {
   render(<App storage={new MemoryStorage()} />);
   fireEvent.click(screen.getByRole('button', { name: /三子花園/ }));
-  fireEvent.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
-  fireEvent.click(screen.getByRole('button', { name: /動動腦/ }));
+  fireEvent.click(screen.getByRole('button', { name: '選關卡／自由對局' }));
   fireEvent.click(screen.getByRole('button', { name: /三子棋自由對局/ }));
   fireEvent.click(screen.getAllByRole('gridcell')[0]);
   await waitFor(() => expect(screen.getByText('紅圈輪到你')).toBeVisible());

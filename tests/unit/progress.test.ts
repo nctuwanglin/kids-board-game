@@ -8,10 +8,10 @@ import {
 } from '../../src/features/lessons/progress';
 
 describe('lesson progress', () => {
-  it('keeps all five kingdoms open while unlocking only the first lesson in each game', () => {
+  it('keeps all seven kingdoms open while unlocking only the first lesson in each game', () => {
     const data = createDefaultAppData();
 
-    expect(getOpenGames(data)).toEqual(['xiangqi', 'chess', 'checkers', 'jungle', 'reversi', 'grape', 'morris']);
+    expect(getOpenGames(data)).toEqual(['morris', 'grape', 'reversi', 'jungle', 'checkers', 'xiangqi', 'chess']);
     expect(getUnlockedLessons(data, 'grape')).toEqual(['grape-pieces']);
     expect(getUnlockedLessons(data, 'reversi')).toEqual(['reversi-pieces']);
     expect(getUnlockedLessons(data, 'xiangqi')).toEqual(['xiangqi-pieces']);

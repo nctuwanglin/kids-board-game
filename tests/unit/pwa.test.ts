@@ -44,7 +44,7 @@ it('generates exact rabbit pixels in a disposable output directory', async () =>
 });
 
 it('builds a production offline app shell from the tracked production icons', async () => {
-  execFileSync('npm', ['run', 'build'], { stdio: 'pipe' });
+  execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
 
   for (const size of [192, 512]) {
     const built = await sharp(`dist/icons/icon-${size}.png`).metadata();

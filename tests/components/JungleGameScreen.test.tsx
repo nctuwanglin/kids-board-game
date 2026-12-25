@@ -88,8 +88,7 @@ it('routes full Jungle play through single-player mode', async () => {
   render(<App storage={storage} />);
 
   await user.click(screen.getByRole('button', { name: /勇者草原/ }));
-  await user.click(screen.getByRole('button', { name: '單人對森林夥伴' }));
-  await user.click(screen.getByRole('button', { name: /動動腦/ }));
+  await user.click(screen.getByRole('button', { name: '選關卡／自由對局' }));
   await user.click(screen.getByRole('button', { name: /7×9 完整對局/ }));
   expect(screen.getByRole('grid', { name: '鬥獸棋棋盤' })).toBeVisible();
 });
@@ -98,6 +97,7 @@ it('renders non-color terrain cues and distinct named animal pictograms', () => 
   render(<GameScreen gameId="jungle" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />);
 
   expect(screen.getAllByText('≋').length).toBeGreaterThan(0);
+  for (const icon of Array.from("🐘🦁🐯🐆🐺🐶🐱🐭")) expect(screen.getAllByText(icon)).toHaveLength(2);
   expect(screen.getByLabelText(/第 7 列第 7 格，綠方老鼠/)).toBeVisible();
   expect(screen.getByLabelText(/第 7 列第 1 格，綠方大象/)).toBeVisible();
   expect(screen.getByLabelText(/第 9 列第 1 格，綠方老虎/)).toBeVisible();

@@ -90,7 +90,6 @@ it('returns disabled without touching speech when parent voice is off', async ()
 it.each([
   ['speech synthesis', () => ({ ...ready().dependencies, speechSynthesis: undefined })],
   ['utterance constructor', () => ({ ...ready().dependencies, createUtterance: undefined })],
-  ['Traditional Chinese voice', () => ready(speech({ getVoices: () => [] })).dependencies],
 ] as const)('returns missing when %s is unavailable', async (_label, makeDependencies) => {
   await expect(playPrompt('choose-move', makeDependencies()))
     .resolves.toEqual({ status: 'missing' });
@@ -167,4 +166,31 @@ it('uses a bounded fallback when a browser never emits start or error', async ()
   await vi.advanceTimersByTimeAsync(1);
   await expect(pending).resolves.toEqual({ status: 'blocked' });
   vi.useRealTimers();
+});
+
+it('waits for voiceschanged and speaks once with the loaded voice', async () => {
+  const voices: SpeechSynthesisVoice[] = [];
+  const engine = Object.assign(new EventTarget(), speech({ getVoices: () => voices }));
+  const { dependencies, utterances } = ready(engine);
+  const result = playPrompt('choose-move', dependencies);
+  expect(engine.speak).not.toHaveBeenCalled();
+  voices.push(zhVoice);
+  engine.dispatchEvent(new Event('voiceschanged'));
+  expect(engine.speak).toHaveBeenCalledTimes(1);
+  expect(utterances[0]?.voice).toBe(zhVoice);
+  utterances[0]!.start();
+  await expect(result).resolves.toEqual({ status: 'played' });
+});
+
+it('uses zh-TW when the voice list stays empty', async () => {
+  vi.useFakeTimers();
+  try {
+    const engine = Object.assign(new EventTarget(), speech({ getVoices: () => [] }));
+    const { dependencies, utterances } = ready(engine);
+    const result = playPrompt('choose-move', dependencies);
+    vi.advanceTimersByTime(350);
+    expect(engine.speak).toHaveBeenCalledWith(expect.objectContaining({ lang: 'zh-TW' }));
+    utterances[0]!.start();
+    await expect(result).resolves.toEqual({ status: 'played' });
+  } finally { vi.useRealTimers(); }
 });
