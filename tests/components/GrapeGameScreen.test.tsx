@@ -84,3 +84,18 @@ it('selects a hint only when asked, and disabled boards cannot submit moves', as
   fireEvent.click(screen.getByRole('button', { name: /摘下葡萄/ }));
   expect(onMove).not.toHaveBeenCalled();
 });
+
+it('encourages the child instead of celebrating when the forest partner wins', () => {
+  const data = createDefaultAppData();
+  data.savedGames['grape:single:free'] = {
+    mode: 'single', lessonId: null, state: { remaining: [0], turn: 'first' }, history: [],
+  };
+  render(<GameScreen gameId="grape" mode="single" npcDifficulty="practice" data={data} storage={new MemoryStorage()} />);
+  fireEvent.click(grape(1, 1));
+  fireEvent.click(screen.getByRole('button', { name: /摘下葡萄/ }));
+  const card = screen.getByRole('status', { name: '棋局結束' });
+  expect(card).toHaveTextContent('這局森林夥伴贏了，你下得很認真！');
+  expect(within(card).queryByRole('img', { name: '勝利獎盃' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '再挑戰一次' }));
+  expect(screen.getByText(/還有/)).toHaveTextContent('15');
+});

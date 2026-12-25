@@ -440,6 +440,7 @@ export function GameScreen({
     && session.result.status === 'playing'
     && currentPlayer === 'second';
   const gameFinished = session.result.status !== 'playing';
+  const partnerWon = mode === 'single' && session.result.winner === 'second';
   const boardRotated = mode === 'local-two-player'
     && rotateTwoPlayerBoard
     && currentPlayer === 'second';
@@ -922,11 +923,13 @@ export function GameScreen({
       )}
       {gameFinished && !jungleTooNarrow && (
         <section aria-label="棋局結束" className="game-over-card" role="status">
-          <span aria-label={session.result.status === 'draw' ? '平手樹葉' : '勝利獎盃'} role="img">
-            {session.result.status === 'draw' ? '🍃' : '🏆'}
+          <span aria-label={session.result.status === 'draw' ? '平手樹葉' : partnerWon ? '加油小芽' : '勝利獎盃'} role="img">
+            {session.result.status === 'draw' ? '🍃' : partnerWon ? '🌱' : '🏆'}
           </span>
           <strong>{session.result.status === 'draw'
             ? '這局平手'
+            : partnerWon
+            ? '這局森林夥伴贏了，你下得很認真！'
             : `${adapter.id === 'morris'
               ? session.result.winner === 'first' ? '紅圈' : '藍三角'
               : adapter.id === 'grape'
@@ -940,7 +943,7 @@ export function GameScreen({
                   : adapter.id === 'xiangqi'
                     ? session.result.winner === 'first' ? '紅方' : '黑方'
                   : session.result.winner === 'first' ? '黑棋' : '白棋'}獲勝`}</strong>
-          <button type="button" onClick={handleRestart}>再玩一次</button>
+          <button type="button" onClick={handleRestart}>{partnerWon ? '再挑戰一次' : '再玩一次'}</button>
           <button type="button" onClick={handleExit}>回森林地圖</button>
         </section>
       )}
