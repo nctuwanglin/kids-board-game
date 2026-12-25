@@ -75,7 +75,7 @@ async function expectNoPositiveAreaOverlap(targets: Locator, targetName: string)
   }
 }
 
-test('623px phone portrait uses non-overlapping compact 48px controls without overflow', async ({ page }) => {
+test('623px phone portrait plays on the board, also when a tap lands beside a marble', async ({ page }) => {
   await page.setViewportSize({ width: 623, height: 900 });
   await openFullLocalCheckers(page, true);
 
@@ -84,15 +84,13 @@ test('623px phone portrait uses non-overlapping compact 48px controls without ov
   await expect(overview).toBeVisible();
   await expect(overview.locator('button')).toHaveCount(121);
 
-  const pieces = page.getByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
-  await expect(pieces).toHaveCount(10);
-  await expectTargetsAtLeast48(pieces);
-  await expectNoPositiveAreaOverlap(pieces, 'piece tray buttons');
-  await pieces.first().click();
-
-  const destinations = page.getByRole('button', { name: /移動到第 \d+ 個水波洞/ });
-  await expectTargetsAtLeast48(destinations);
-  await expectNoPositiveAreaOverlap(destinations, 'destination tray buttons');
+  await expectNoPositiveAreaOverlap(overview.locator('button'), 'compact holes');
+  const marble = (await overview.locator('button:has(.checkers-marble-first)').first().boundingBox())!;
+  // Just below the marble, in the gap between two holes.
+  await page.mouse.click(marble.x + marble.width / 2, marble.y + marble.height + 2);
+  await expect(overview.locator('.is-selected')).toHaveCount(1);
+  await overview.locator('.is-legal').first().click();
+  await expect(page.getByText('換你囉')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

@@ -926,7 +926,6 @@ export function GameScreen({
           ) : compactChess ? (
             <CompactChessView
               cells={cells}
-              currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished || pendingPromotion !== null}
               rotated={boardRotated}
               onPositionPress={handleCellPress}
@@ -934,7 +933,6 @@ export function GameScreen({
           ) : compactXiangqi ? (
             <CompactXiangqiView
               cells={cells}
-              currentPlayer={currentPlayer}
               disabled={paused || npcOwnsTurn || showHandoff || gameFinished}
               rotated={boardRotated}
               onPositionPress={handleCellPress}

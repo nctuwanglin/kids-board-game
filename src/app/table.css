@@ -34,12 +34,6 @@
  .game-screen .current-player {justify-self:start;max-width:54%;padding:7px 10px}
  .game-screen .rabbit-coach {min-height:40px;margin-top:8px}
 }
-@media(max-width:479px){
- .game-screen .game-tools button {padding:5px;gap:2px;font-size:14px}
- .game-screen .game-tools {grid-template-columns:1.2fr 1fr 1fr;gap:14px}
- .game-screen .game-tools--without-hint {grid-template-columns:1fr 1fr}
- .game-layout .board-panel {padding-block:12px;border-radius:16px}
-}
 .toy-rat {--icon:0% 0%}
 .toy-cat {--icon:33.333% 0%}
 .toy-dog {--icon:66.667% 0%}
@@ -57,7 +51,6 @@
 .game-screen .chess-piece-second .piece-glyph {filter:grayscale(1) brightness(.43) contrast(1.7) drop-shadow(0 1px 1px white)}
 .compact-chess-overview-cell .chess-piece {width:100%;height:100%;position:absolute;inset:0}
 .compact-chess-overview-cell {position:relative}
-.compact-chess-piece .chess-piece {width:30px;height:30px}
 .game-screen .animal-piece {width:90%;border:3px solid #10604c;background:linear-gradient(#efffe0,#70dfa4);box-shadow:0 2px #12523c,0 4px 5px #41280966}
 .game-screen .animal-second {border-color:#b76a13;background:linear-gradient(#fffce5,#ffbf29);box-shadow:0 2px #a45b17,0 4px 5px #41280966}
 .board-panel :is(.jungle-board,.reversi-board,.chess-board,.xiangqi-board,.compact-chess-overview,.compact-xiangqi-overview,.morris-board,.checkers-board,.checkers-overview) {
@@ -87,28 +80,5 @@
 .compact-xiangqi-overview-cell:is(.is-red,.is-black):not(.is-check) {
  background:radial-gradient(circle at 50% 46%,#fff8dc 30%,#ffd092 53%,currentColor 56% 61%,#af6933 63% 66%,transparent 68%);text-shadow:0 1px white
 }
-.game-screen :is(.compact-checkers-controls,.compact-xiangqi-controls,.compact-chess-controls) {background:linear-gradient(#fffbea,#ffe7bc);border-color:#ab6533}
-.game-screen :is(.compact-xiangqi-piece,.compact-chess-piece,.compact-checkers-piece) {box-shadow:inset 0 3px white,0 3px #ae723f,0 6px 6px #ab6b3138}
 .game-screen .morris-board .forest-berry::before {display:none}
 .game-screen .morris-board .forest-berry {background:radial-gradient(circle at 40% 30%,#f7ffca,#afdf75);box-shadow:0 3px #658c38}
-/* Phone chess: fit the whole board, then the piece tray, above the sticky tools. */
-@media(max-width:389px){
- .game-screen-chess .game-header {margin-bottom:4px}
- .game-screen.game-screen-chess .game-layout {gap:4px}
- .game-screen.game-screen-chess .coach-panel {padding:4px 8px;gap:3px;line-height:1.2}
- .game-screen.game-screen-chess .current-player {padding:4px 10px}
- .game-screen.game-screen-chess .rabbit-coach {margin-top:0;font-size:.88rem}
- .game-screen-chess .coach-rabbit {width:40px;height:40px}
- .game-screen-chess .lesson-goal {padding:3px 8px;font-size:.88rem}
- .game-screen-chess .game-layout .board-panel {padding-block:6px}
- .game-screen-chess .compact-chess {gap:5px}
- .game-screen-chess .compact-chess-overview {width:min(100%,280px)}
- .game-screen .compact-chess-overview-cell .chess-piece .piece-glyph {height:100%;line-height:1;font-size:1.6rem}
- .game-screen-chess .compact-chess-controls {padding:4px 2px;gap:4px}
- .game-screen-chess .compact-chess-tray {gap:6px}
- .game-screen.game-screen-chess .game-tools {margin-top:4px}
-}
-/* Too short to keep both in view: let the tools follow the board instead of covering it. */
-@media(max-width:389px) and (max-height:620px){
- .game-screen-chess .game-tools {position:static}
-}

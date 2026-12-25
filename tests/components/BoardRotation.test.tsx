@@ -61,7 +61,6 @@ it('counter-rotates actual glyphs and Chinese labels in every rotated compact ov
   const chess = render(
     <CompactChessView
       cells={[cell('chess-piece-first')]}
-      currentPlayer="first"
       onPositionPress={() => undefined}
       rotated
     />,
@@ -69,7 +68,6 @@ it('counter-rotates actual glyphs and Chinese labels in every rotated compact ov
   const xiangqi = render(
     <CompactXiangqiView
       cells={[cell('xiangqi-piece-first')]}
-      currentPlayer="first"
       onPositionPress={() => undefined}
       rotated
     />,

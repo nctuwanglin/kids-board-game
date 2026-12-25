@@ -91,11 +91,11 @@ async function expectChessLayout(page: Page, state: string): Promise<void> {
     const controlsToCheck = [...(controlRoot?.querySelectorAll('button') ?? [])].filter(visible);
     const panels = [...document.querySelectorAll([
       '.game-header', '.coach-panel', '.board-panel', '.chess-board',
-      '.compact-chess-overview', '.compact-chess-controls', '.game-tools',
+      '.compact-chess-overview', '.game-tools',
       '.promotion-card', '.game-over-card', '.handoff-overlay',
     ].join(','))].filter(visible);
     const targets = [...document.querySelectorAll([
-      '.chess-board .board-cell', '.compact-chess-target', '.game-tools button',
+      '.chess-board .board-cell', '.game-tools button',
       '.promotion-choices button', '.game-over-card button',
     ].join(','))].filter(visible);
     const issues: string[] = [];
@@ -190,25 +190,26 @@ test('375px compact white turn and handoff keep every control and panel intact',
   await openChess(page);
   await expect(page.getByRole('grid')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
-  const pieces = page.getByRole('button', { name: /選擇白方.*棋/ });
-  await expect(pieces).toHaveCount(16);
+  const squares = page.locator('.compact-chess-overview-cell');
+  await expect(squares.locator('.chess-piece-first')).toHaveCount(16);
   await expectChessLayout(page, 'compact white turn');
 
-  await pieces.filter({ hasText: '♙' }).first().click();
-  await expect(page.getByRole('button', { name: /移動到.*格/ }).first()).toBeVisible();
+  await squares.nth(6 * 8 + 4).click();
+  await expect(page.locator('.compact-chess-overview-cell.is-legal')).toHaveCount(2);
   await expectChessLayout(page, 'compact selected piece');
-  await page.getByRole('button', { name: /移動到.*格/ }).first().click();
+  await squares.nth(4 * 8 + 4).click();
   await expect(page.getByText('換你囉')).toBeVisible();
   await expectChessLayout(page, 'compact handoff');
 });
 
-test('375px compact black turn keeps all sixteen black controls intact', async ({ page }) => {
+test('375px compact black turn lets black move on the board', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await seedChess(page, {
     fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
   });
   await openChess(page);
-  await expect(page.getByRole('button', { name: /選擇黑方.*棋/ })).toHaveCount(16);
+  await page.locator('.compact-chess-overview-cell').nth(8 + 4).click();
+  await expect(page.locator('.compact-chess-overview-cell.is-legal')).toHaveCount(2);
   await expectChessLayout(page, 'compact black turn');
 });
 
@@ -225,7 +226,7 @@ test('375px promotion dialog and underlying overview stay within the viewport', 
   await expectChessLayout(page, 'compact promotion');
 });
 
-test('375px terminal state keeps compact overview, controls, tools, and result card intact', async ({ page }) => {
+test('375px terminal state keeps compact overview, tools, and result card intact', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await seedChess(page, { fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 0 1' });
   await openChess(page);

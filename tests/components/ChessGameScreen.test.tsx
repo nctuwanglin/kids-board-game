@@ -390,7 +390,7 @@ it('shows a Chess-specific checkmate winner and replays from the initial positio
   expect(screen.getAllByLabelText(/白方.*棋/)).toHaveLength(16);
 });
 
-it('uses a 48px direct board at 390px and compact 48px controls below it', () => {
+it('uses a 48px direct board at 390px and a fitted board to tap below it', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   const direct = render(
     <GameScreen gameId="chess" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
@@ -406,12 +406,13 @@ it('uses a 48px direct board at 390px and compact 48px controls below it', () =>
   );
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   expect(screen.getByRole('group', { name: '西洋棋棋盤總覽' })).toBeVisible();
-  const pieces = screen.getAllByRole('button', { name: /選擇白方.*棋/ });
-  expect(pieces).toHaveLength(16);
-  expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
-  fireEvent.click(pieces.find((button) => button.getAttribute('aria-label')?.includes('e2'))!);
-  const moves = screen.getAllByRole('button', { name: /移動到.*格/ });
-  expect(moves.length).toBeGreaterThan(0);
-  expect(moves.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
+  const square = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+  fireEvent.click(square('^e2'));
+  expect(compact.container.querySelectorAll('.is-legal')).toHaveLength(2);
+  // Row 5, column 5 from the top left: e4.
+  const e4 = compact.container.querySelectorAll('.compact-chess-overview-cell')[4 * 8 + 4];
+  expect(e4).toHaveClass('is-legal');
+  fireEvent.click(e4);
+  expect(e4).toHaveAccessibleName(/白方/);
   expect(compact.container.querySelectorAll('.compact-chess-overview-cell')).toHaveLength(64);
 });

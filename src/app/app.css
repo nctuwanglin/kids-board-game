@@ -1094,75 +1094,6 @@ h2 {
 .compact-chess-overview-cell.is-legal { box-shadow: inset 0 0 0 4px #f6c95f; }
 .compact-chess-overview-cell.is-capture { box-shadow: inset 0 0 0 4px #b6212f; }
 
-.compact-chess-controls {
-  display: grid;
-  width: 100%;
-  justify-items: center;
-  gap: 12px;
-  padding: 14px 8px;
-  border: 3px solid #26384b;
-  border-radius: 20px;
-  background: #fff8dc;
-}
-
-.compact-chess-heading {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.compact-chess-change {
-  min-height: 48px;
-  padding: 6px 10px;
-  border: 2px solid #26384b;
-  border-radius: 14px;
-  color: #26384b;
-  font-weight: 850;
-  background: #bfe3ef;
-}
-
-.compact-chess-tray {
-  display: grid;
-  grid-template-columns: repeat(4, 48px);
-  justify-content: center;
-  gap: 8px;
-}
-
-.compact-chess-target {
-  position: relative;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  place-items: center;
-  padding: 0;
-  border: 3px solid #26384b;
-  border-radius: 12px;
-  color: #26384b;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.8rem;
-  line-height: 1;
-  background: #f2e2b8;
-}
-
-.compact-chess-target small {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  padding: 1px 3px;
-  border-radius: 5px;
-  color: #fff;
-  font-family: sans-serif;
-  font-size: 0.62rem;
-  background: #26384b;
-}
-
-.compact-chess-destination { background: #f6c95f; }
-.compact-chess-destination.is-capture { border-color: #b6212f; }
-
 .xiangqi-board {
   position: relative;
   display: grid;
@@ -1362,79 +1293,6 @@ h2 {
   background: #fff4cf;
 }
 
-.compact-xiangqi-controls {
-  display: grid;
-  width: 100%;
-  justify-items: center;
-  gap: 12px;
-  padding: 14px 8px;
-  border: 3px solid #35513b;
-  border-radius: 20px;
-  text-align: center;
-  background: #fff4cf;
-}
-
-.compact-xiangqi-heading {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.compact-xiangqi-change {
-  min-height: 48px;
-  padding: 6px 10px;
-  border: 2px solid #35513b;
-  border-radius: 14px;
-  color: #35513b;
-  font-weight: 850;
-  background: #bfe3d0;
-}
-
-.compact-xiangqi-tray {
-  display: grid;
-  grid-template-columns: repeat(4, 48px);
-  justify-content: center;
-  gap: 8px;
-}
-
-.compact-xiangqi-target {
-  position: relative;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  place-items: center;
-  padding: 0;
-  border: 3px solid #35513b;
-  border-radius: 50%;
-  color: #24332a;
-  font-family: BiauKai, "DFKai-SB", serif;
-  font-size: 1.65rem;
-  line-height: 1;
-  background: #e8c985;
-}
-
-.compact-xiangqi-target.is-red { color: #a92d2d; background: #fff0c7; }
-.compact-xiangqi-target.is-black { color: #24332a; background: #ddd0ac; }
-
-.compact-xiangqi-target small {
-  position: absolute;
-  right: -4px;
-  bottom: -3px;
-  padding: 1px 3px;
-  border-radius: 5px;
-  color: #fff;
-  font-family: sans-serif;
-  font-size: 0.58rem;
-  background: #35513b;
-}
-
-.compact-xiangqi-destination { background: #f6c95f; }
-.compact-xiangqi-destination.is-capture { border-color: #a92d2d; }
-
 .jungle-board {
   --board-border-size: 4px;
   display: grid;
@@ -1556,79 +1414,6 @@ h2 {
   color: #9a3e28;
   background: var(--sunshine);
   box-shadow: 0 0 0 2px var(--coral);
-}
-
-.compact-checkers-controls {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: 14px 10px;
-  border: 3px solid var(--bamboo-ink);
-  border-radius: 20px;
-  text-align: center;
-  background: var(--parchment);
-}
-
-.compact-checkers-heading {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.compact-checkers-change {
-  min-height: 48px;
-  padding: 6px 12px;
-  border: 2px solid var(--bamboo-ink);
-  border-radius: 14px;
-  color: var(--bamboo-ink);
-  font-weight: 800;
-  background: var(--sky);
-}
-
-.compact-checkers-tray {
-  display: grid;
-  grid-template-columns: repeat(5, 48px);
-  justify-content: center;
-  gap: 8px;
-}
-
-.compact-checkers-target {
-  position: relative;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  place-items: center;
-  padding: 0;
-  border: 3px solid #4f8191;
-  border-radius: 50%;
-  font-size: 1.55rem;
-  line-height: 1;
-  background: #e9fbff;
-  cursor: pointer;
-}
-
-.compact-checkers-target small {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  display: grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 900;
-  background: var(--bamboo-ink);
-}
-
-.compact-checkers-destination {
-  color: var(--coral);
-  background: var(--sunshine);
 }
 
 .board-target-48 {
@@ -2646,17 +2431,6 @@ h2 {
 .compact-xiangqi-overview-cell, .compact-chess-overview-cell { background: transparent; }
 .compact-xiangqi-river { pointer-events: none; }
 .checkers-overview { width: min(100%, 34dvh); justify-self: center; }
-.move-badge {
-  position: absolute; top: -2px; right: -2px; border-radius: 50%; z-index: 2;
-  min-width: 1.25em; color: white; font: bold 16px/1.25 sans-serif; background: #075544;
-}
-.board-readable-content .move-badge { font-size: 12px; }
-.badge-1 { background: #8b2841; }
-.badge-2 { background: #2747a1; }
-.badge-3 { background: #714294; }
-@media (min-width: 360px) {
-  .compact-xiangqi-tray, .compact-chess-tray { grid-template-columns: repeat(6, 48px); }
-}
 .board-panel .hint-cell { outline: 4px solid #eb4921; outline-offset: -4px; z-index: 3; animation: glow 1s ease-in-out infinite alternate; }
 .flash-odd { animation: glow .45s alternate 4; }
 .flash-even { animation: glow-again .45s alternate 4; }
@@ -2683,20 +2457,4 @@ h2 {
 .game-reward-feedback button {
   flex: 0 0 auto;
   white-space: nowrap;
-}
-
-@media (max-width: 437px) {
-  .game-screen-xiangqi .game-header { margin-bottom: 4px; }
-  .game-screen-xiangqi .game-layout { gap: 4px; }
-  .game-screen-xiangqi .coach-panel {
-    gap: 2px;
-    padding: 4px;
-    line-height: 1.2;
-  }
-  .game-screen-xiangqi .lesson-goal { padding: 3px 8px; }
-  .compact-xiangqi { gap: 6px; padding: 2px 0; }
-  .compact-xiangqi-overview { width: min(100%, 252px); }
-  .compact-xiangqi-controls { gap: 6px; padding: 6px 2px; }
-  .compact-xiangqi-tray { gap: 6px; }
-  .game-screen-xiangqi .game-tools { margin-top: 4px; }
 }

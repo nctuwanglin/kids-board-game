@@ -188,7 +188,7 @@ it('exposes 48px direct star holes without overlapping grid targets at 624px and
   expect(appCss).toMatch(/\.checkers-board \.board-cell[\s\S]*?width: var\(--checkers-hole-size\)/);
 });
 
-it('keeps phone portrait playable through a interactive overview and 48px trays', () => {
+it('plays on the phone board itself, also when a tap lands beside a marble', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   const storage = new MemoryStorage();
   const { container } = render(
@@ -198,21 +198,19 @@ it('keeps phone portrait playable through a interactive overview and 48px trays'
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   expect(screen.getByRole('group', { name: '跳棋星形棋盤總覽' })).toBeVisible();
   expect(container.querySelectorAll('.checkers-overview-hole')).toHaveLength(121);
-  const pieces = screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
+  const holes = [...container.querySelectorAll<HTMLButtonElement>('.checkers-overview-hole')];
+  // jsdom has no layout: put the holes on a 24px line in order.
+  holes.forEach((hole, index) => {
+    hole.getBoundingClientRect = () => ({ left: index * 24, top: 0, width: 24, height: 24 }) as DOMRect;
+  });
+  const pieces = holes.filter((hole) => hole.querySelector('.checkers-marble-first'));
   expect(pieces).toHaveLength(10);
-  expect(pieces.every((button) => button.classList.contains('compact-checkers-target'))).toBe(true);
-  expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
 
-  const badge = container.querySelector('.checkers-overview-hole .move-badge')!;
-  expect(badge.textContent).toBe(pieces[0]?.querySelector('.move-badge')?.textContent);
-  fireEvent.click(badge);
-  expect(container.querySelectorAll('.checkers-overview-hole.is-selected')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: '換一顆玻璃珠' })).toBeVisible();
-  const destinations = screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ });
+  const first = holes.indexOf(pieces[0]);
+  fireEvent.click(holes[first - 1], { detail: 1, clientX: first * 24 - 4, clientY: 12 });
+  expect(pieces[0]).toHaveClass('is-selected');
+  const destinations = holes.filter((hole) => hole.classList.contains('is-legal'));
   expect(destinations.length).toBeGreaterThan(0);
-  expect(destinations.every((button) => button.classList.contains('compact-checkers-target'))).toBe(true);
-  expect(destinations.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
-  expect(container.querySelectorAll('.checkers-overview-hole.is-legal').length).toBe(destinations.length);
 
   fireEvent.click(destinations[0]);
   const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}');
@@ -231,8 +229,8 @@ it('marks and turns the compact overview for only the second local player when e
     <GameScreen gameId="checkers" mode="local-two-player" npcDifficulty="practice" storage={storage} />,
   );
 
-  fireEvent.click(screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ })[0]);
-  fireEvent.click(screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ })[0]);
+  fireEvent.click(container.querySelector('.checkers-marble-first')!);
+  fireEvent.click(container.querySelector('.checkers-overview-hole.is-legal')!);
 
   expect(container.querySelector('.compact-checkers')).toHaveClass('compact-board-rotated');
   expect(container.querySelector('.compact-checkers')).toHaveAttribute(
@@ -242,9 +240,9 @@ it('marks and turns the compact overview for only the second local player when e
   expect(screen.getByRole('group', { name: '跳棋星形棋盤總覽，第二位玩家方向' })).toBeVisible();
 });
 
-it('uses the same compact tray for a lesson with fewer pieces and supports changing selection', () => {
+it('uses the same phone board for a lesson with fewer pieces and supports changing selection', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-  render(
+  const { container } = render(
     <GameScreen
       gameId="checkers"
       mode="local-two-player"
@@ -254,12 +252,13 @@ it('uses the same compact tray for a lesson with fewer pieces and supports chang
     />,
   );
 
-  const pieces = screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ });
-  expect(pieces).toHaveLength(1);
-  fireEvent.click(pieces[0]);
-  expect(screen.getAllByRole('button', { name: /移動到第 \d+ 個水波洞/ })).toHaveLength(6);
-  fireEvent.click(screen.getByRole('button', { name: '換一顆玻璃珠' }));
-  expect(screen.getAllByRole('button', { name: /選擇紅方第 \d+ 顆玻璃珠/ })).toHaveLength(1);
+  const legal = () => container.querySelectorAll('.checkers-overview-hole.is-legal');
+  const marble = container.querySelector('.checkers-marble-first')!;
+  expect(container.querySelectorAll('.checkers-marble-first')).toHaveLength(1);
+  fireEvent.click(marble);
+  expect(legal()).toHaveLength(6);
+  fireEvent.click(marble);
+  expect(legal()).toHaveLength(0);
 });
 
 it('restores and isolates Checkers saves across mode and lesson slots', () => {

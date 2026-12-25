@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { Player, Position } from '../../core/game/types';
 import { cellLabel, type BoardCellViewModel } from './BoardView';
 
@@ -16,6 +17,26 @@ function positionStyle(position: Position): React.CSSProperties {
   };
 }
 
+/**
+ * A hole is smaller than a finger, so a tap that lands beside a marble or a lit hole
+ * counts for the nearest one within a hole's width.
+ */
+export function nearestTarget(
+  holes: readonly { readonly x: number; readonly y: number; readonly size: number; readonly active: boolean }[],
+  x: number,
+  y: number,
+): number {
+  let best = -1;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  holes.forEach((hole, index) => {
+    const distance = Math.hypot(hole.x - x, hole.y - y);
+    if (!hole.active || distance > hole.size * 1.3 || distance >= bestDistance) return;
+    best = index;
+    bestDistance = distance;
+  });
+  return best;
+}
+
 export function CompactCheckersView({
   cells,
   currentPlayer,
@@ -23,16 +44,22 @@ export function CompactCheckersView({
   rotated = false,
   onPositionPress,
 }: CompactCheckersViewProps) {
-  const selected = cells.find((cell) => cell.selected);
-  const pieces = cells.filter((cell) => (
-    cell.pieceClassName?.includes(`checkers-marble-${currentPlayer}`)
-  ));
-  const destinations = cells.filter((cell) => cell.legalDestination);
-  const badge = (cell: BoardCellViewModel) => {
-    const number = (selected ? destinations : pieces).indexOf(cell) + 1;
-    return number ? <b aria-hidden="true" className={`move-badge badge-${number % 4}`}>{number}</b> : null;
+  const board = useRef<HTMLDivElement>(null);
+  const press = (index: number, event: React.MouseEvent) => {
+    event.stopPropagation();
+    const active = (cell?: BoardCellViewModel) => !!cell
+      && (!!cell.legalDestination || !!cell.selected || !!cell.pieceClassName?.includes(`marble-${currentPlayer}`));
+    // Keyboard and screen reader presses carry no position and always mean the focused hole.
+    if (event.detail > 0 && !active(cells[index])) {
+      const holes = [...board.current!.querySelectorAll('button')].map((hole, position) => {
+        const { left, top, width, height } = hole.getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2, size: width, active: active(cells[position]) };
+      });
+      const near = nearestTarget(holes, event.clientX, event.clientY);
+      if (near >= 0) return onPositionPress(cells[near].position);
+    }
+    if (index >= 0) onPositionPress(cells[index].position);
   };
-  const playerName = currentPlayer === 'first' ? '紅方' : '藍方';
 
   return (
     <div
@@ -43,74 +70,21 @@ export function CompactCheckersView({
         aria-label={`跳棋星形棋盤總覽${rotated ? '，第二位玩家方向' : ''}`}
         className="checkers-overview"
         role="group"
+        ref={board}
+        onClick={(event) => { if (!disabled) press(-1, event); }}
       >
-        {cells.map((cell) => (
+        {cells.map((cell, index) => (
           <button type="button" disabled={disabled}
             aria-label={cellLabel(cell)} aria-pressed={cell.selected}
-            onClick={() => onPositionPress(cell.position)}
+            onClick={(event) => press(index, event)}
             className={`checkers-overview-hole board-readable-content ${cell.feedback ?? ''}${cell.selected ? ' is-selected' : ''}${cell.legalDestination ? ' is-legal' : ''}`}
             key={`${cell.position.row}-${cell.position.col}`}
             style={positionStyle(cell.position)}
           >
             {cell.pieceGlyph ? <span className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span> : (cell.legalDestination ? '●' : '◌')}
-            {badge(cell)}
           </button>
         ))}
       </div>
-
-      <section aria-label="手機跳棋操作盤" className="compact-checkers-controls">
-        {selected ? (
-          <>
-            <div className="compact-checkers-heading">
-              <strong>選一個亮起來的水波洞</strong>
-              <button
-                className="compact-checkers-change"
-                disabled={disabled}
-                type="button"
-                onClick={() => onPositionPress(selected.position)}
-              >
-                換一顆玻璃珠
-              </button>
-            </div>
-            <div className="compact-checkers-tray" aria-label="可以到達的水波洞">
-              {destinations.map((cell, index) => (
-                <button
-                  aria-label={`移動到第 ${index + 1} 個水波洞`}
-                  className={`compact-checkers-target compact-checkers-destination ${cell.feedback ?? ''}`}
-                  data-target-size="48px"
-                  disabled={disabled}
-                  key={`${cell.position.row}-${cell.position.col}`}
-                  type="button"
-                  onClick={() => onPositionPress(cell.position)}
-                >
-                  <span aria-hidden="true">◌</span>
-                  {badge(cell)}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <strong>先選一顆{playerName}玻璃珠</strong>
-            <div className="compact-checkers-tray" aria-label={`選擇${playerName}玻璃珠`}>
-              {pieces.map((cell, index) => (
-                <button
-                  aria-label={`選擇${playerName}第 ${index + 1} 顆玻璃珠`}
-                  className="compact-checkers-target compact-checkers-piece"
-                  data-target-size="48px"
-                  disabled={disabled}
-                  key={`${cell.position.row}-${cell.position.col}`}
-                  type="button"
-                  onClick={() => onPositionPress(cell.position)}
-                >
-                  <span aria-hidden="true" className={cell.pieceClassName}><span className="piece-glyph">{cell.pieceGlyph}</span></span>
-                  {badge(cell)}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
     </div>
   );
 }

@@ -18,12 +18,24 @@ export type PwaRegistrar = (callbacks: PwaRegistrationCallbacks) => () => void;
 
 export const registerPwa: PwaRegistrar = (callbacks) => {
   let active = true;
+  let release: ServiceWorkerRegistration | undefined;
+  // Phones keep a page open for days, so look for a new release whenever it is opened again.
+  const checkForRelease = () => {
+    if (document.visibilityState === 'visible') void release?.update().catch(() => undefined);
+  };
+  // Tells sw-takeover.js that this page changes release by itself.
+  const answerProbe = ({ data, ports }: MessageEvent) => {
+    if (data?.type === 'QIQI_RELEASE_PROBE') ports[0]?.postMessage('ready');
+  };
+  document.addEventListener('visibilitychange', checkForRelease);
+  navigator.serviceWorker?.addEventListener('message', answerProbe);
   void import('virtual:pwa-register')
     .then(({ registerSW }) => {
       if (!active) return;
       let updateServiceWorker: (reloadPage?: boolean) => Promise<void> = async () => undefined;
       updateServiceWorker = registerSW({
         immediate: true,
+        onRegisteredSW: (_url, registration) => { release = registration; },
         onNeedReload: () => {
           if (active) callbacks.onUpdatePrepared();
         },
@@ -41,5 +53,9 @@ export const registerPwa: PwaRegistrar = (callbacks) => {
     .catch(() => {
       if (active) callbacks.onError();
     });
-  return () => { active = false; };
+  return () => {
+    active = false;
+    document.removeEventListener('visibilitychange', checkForRelease);
+    navigator.serviceWorker?.removeEventListener('message', answerProbe);
+  };
 };

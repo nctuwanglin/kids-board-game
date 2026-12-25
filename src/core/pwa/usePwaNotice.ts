@@ -6,7 +6,13 @@ const REMIND_AFTER_MS = 10 * 60_000;
 type NoticeState = Omit<PwaNotice, 'onDismiss'>;
 export const isUpdateNotice = (notice?: Pick<PwaNotice, 'kind'>) => notice?.kind.startsWith('update-') ?? false;
 
-export function usePwaNotice(register: PwaRegistrar, page: string): PwaNotice | undefined {
+const reloadWindow = () => window.location.reload();
+
+export function usePwaNotice(
+  register: PwaRegistrar,
+  page: string,
+  reload: () => void = reloadWindow,
+): PwaNotice | undefined {
   const [notice, setNotice] = useState<NoticeState>();
   const [snoozed, setSnoozed] = useState(false);
 
@@ -64,6 +70,13 @@ export function usePwaNotice(register: PwaRegistrar, page: string): PwaNotice | 
     });
     return () => { active = false; clearTimeout(); unregister(); };
   }, [register]);
+
+  // The forest map is between games: change release there without asking anyone.
+  useEffect(() => {
+    if (page !== 'map') return;
+    if (notice?.kind === 'update-ready') notice.onUpdate?.();
+    else if (notice?.kind === 'update-prepared') reload();
+  }, [notice, page, reload]);
 
   useEffect(() => {
     if (page === 'map' || page === 'parent') setSnoozed(false);

@@ -318,7 +318,6 @@ describe('parent settings and summaries', () => {
     let registrationCallbacks: Parameters<PwaRegistrar>[0] | undefined;
     const registerPwa: PwaRegistrar = vi.fn((lifecycle) => {
       registrationCallbacks = lifecycle;
-      lifecycle.onUpdateReady(update);
       return () => undefined;
     });
     render(<App storage={new MemoryStorage()} registerPwa={registerPwa} />);
@@ -326,6 +325,7 @@ describe('parent settings and summaries', () => {
     expect(screen.getByRole('heading', { name: '琪琪森林' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '家長專區' }));
+    act(() => { registrationCallbacks?.onUpdateReady(update); });
     expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
 
     holdGate();

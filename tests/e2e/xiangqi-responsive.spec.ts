@@ -88,11 +88,11 @@ async function expectXiangqiLayout(page: Page, state: string): Promise<void> {
     const controls = [...document.querySelectorAll('.game-screen button')].filter(visible);
     const panels = [...document.querySelectorAll([
       '.game-header', '.coach-panel', '.board-panel', '.xiangqi-board',
-      '.compact-xiangqi-overview', '.compact-xiangqi-controls', '.game-tools',
+      '.compact-xiangqi-overview', '.game-tools',
       '.game-over-card', '.handoff-overlay',
     ].join(','))].filter(visible);
     const targets = [...document.querySelectorAll([
-      '.xiangqi-board .board-cell', '.compact-xiangqi-target', '.game-tools button',
+      '.xiangqi-board .board-cell', '.game-tools button',
       '.game-over-card button',
     ].join(','))].filter(visible);
     const issues: string[] = [];
@@ -172,15 +172,14 @@ test('437px phone compact supports red selection and handoff with intact control
   await openXiangqi(page);
   await expect(page.getByRole('grid')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '象棋棋盤總覽' })).toBeVisible();
-  const pieces = page.getByRole('button', { name: /選擇紅方.*棋/ });
-  await expect(pieces).toHaveCount(16);
+  const points = page.locator('.compact-xiangqi-overview-cell');
+  await expect(page.locator('.compact-xiangqi-overview-cell.is-red')).toHaveCount(16);
   await expectXiangqiLayout(page, 'compact red turn');
 
-  await pieces.filter({ hasText: '兵' }).first().click();
-  const targets = page.getByRole('button', { name: /移動到第 .*列第 .*路/ });
-  await expect(targets.first()).toBeVisible();
-  await expectXiangqiLayout(page, 'compact destination tray');
-  await targets.first().click();
+  await points.nth(9 * 9 + 1).click();
+  await expect(page.locator('.compact-xiangqi-overview-cell.is-legal')).toHaveCount(2);
+  await expectXiangqiLayout(page, 'compact selected piece');
+  await points.nth(7 * 9 + 2).click();
   await expect(page.getByText('換你囉')).toBeVisible();
   await expectXiangqiLayout(page, 'compact handoff');
 });
@@ -209,11 +208,12 @@ for (const viewport of [
   });
 }
 
-test('437px compact black turn exposes all sixteen black 48px controls', async ({ page }) => {
+test('437px compact black turn lets black move on the board', async ({ page }) => {
   await page.setViewportSize({ width: 437, height: 900 });
   await seedXiangqi(page, OFFICIAL, 'second');
   await openXiangqi(page);
-  await expect(page.getByRole('button', { name: /選擇黑方.*棋/ })).toHaveCount(16);
+  await page.locator('.compact-xiangqi-overview-cell').nth(1).click();
+  await expect(page.locator('.compact-xiangqi-overview-cell.is-legal')).toHaveCount(2);
   await expectXiangqiLayout(page, 'compact black turn');
 });
 

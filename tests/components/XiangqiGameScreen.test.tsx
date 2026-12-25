@@ -127,7 +127,7 @@ it('renders 32 large named pieces with side shapes, river, palaces, captures, an
   expect(screen.getByLabelText(/可以走到這裡，第 6 列第 1 路/)).toBeVisible();
 });
 
-it('uses a 48px direct board at the 438px boundary and compact 48px controls below it', () => {
+it('uses a 48px direct board at the 438px boundary and a fitted board to tap below it', () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 438 });
   const direct = render(
     <GameScreen gameId="xiangqi" mode="local-two-player" npcDifficulty="practice" storage={new MemoryStorage()} />,
@@ -145,13 +145,12 @@ it('uses a 48px direct board at the 438px boundary and compact 48px controls bel
   );
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   expect(screen.getByRole('group', { name: '象棋棋盤總覽' })).toBeVisible();
-  const pieces = screen.getAllByRole('button', { name: /選擇紅方.*棋/ });
-  expect(pieces).toHaveLength(16);
-  expect(pieces.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
-  fireEvent.click(pieces.find((button) => button.getAttribute('aria-label')?.includes('第 7 列第 1 路'))!);
-  const targets = screen.getAllByRole('button', { name: /移動到第 .*列第 .*路/ });
-  expect(targets.length).toBeGreaterThan(0);
-  expect(targets.every((button) => button.getAttribute('data-target-size') === '48px')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^第 10 列第 2 路，紅方/ }));
+  expect(compact.container.querySelectorAll('.is-legal')).toHaveLength(2);
+  const point = compact.container.querySelectorAll('.compact-xiangqi-overview-cell')[7 * 9 + 2];
+  expect(point).toHaveClass('is-legal');
+  fireEvent.click(point);
+  expect(point).toHaveAccessibleName(/紅方/);
   expect(compact.container.querySelectorAll('.compact-xiangqi-overview-cell')).toHaveLength(90);
 });
 

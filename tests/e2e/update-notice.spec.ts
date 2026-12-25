@@ -22,7 +22,7 @@ async function checkForRelease(page: Page) {
   await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
 }
 
-test('real waiting update is snoozable, never interrupts play, and preserves progress and stickers', async ({ page }) => {
+test('a new release never interrupts play, then installs itself on the map with progress and stickers kept', async ({ page }) => {
   const server = await startUpdateServer();
   try {
     await install(page, server.url);
@@ -39,22 +39,11 @@ test('real waiting update is snoozable, never interrupts play, and preserves pro
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting);
     await expect(page.getByRole('status', { name: '森林版本提醒' })).toHaveCount(0);
     await expect(page.getByRole('grid', { name: '黑白棋棋盤' })).toBeVisible();
+    await page.evaluate(() => { document.title = 'before the new release'; });
     await page.getByRole('button', { name: /回森林地圖/ }).click();
-    const banner = page.getByRole('status', { name: '森林版本提醒' });
-    await expect(banner).toContainText('有新版本');
-    await page.getByRole('button', { name: '稍後提醒' }).click();
-    await expect(banner).toHaveCount(0);
-    await page.getByRole('button', { name: /我的樹屋/ }).click();
-    await page.getByRole('button', { name: '回森林地圖' }).click();
-    await expect(banner).toBeVisible();
-    await page.getByRole('button', { name: '前往更新' }).click();
-    await expect(page.getByRole('button', { name: '立即更新' })).toHaveCount(0);
-    await unlock(page);
-    await page.getByRole('button', { name: '立即更新' }).click();
-    await expect(page.getByText('更新已準備好，下次開啟時生效。')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '家長專區' })).toBeVisible();
-    await expect(page.getByText(/請勿清除瀏覽器資料/)).toBeVisible();
-    await page.reload();
+    await expect(page).toHaveTitle('琪琪森林棋盤');
+    expect(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting)).toBe(false);
+    await expect(page.getByRole('status', { name: '森林版本提醒' })).toHaveCount(0);
     await expect(page.getByRole('img', { name: '黑白棋課程進度，完成 1／4' })).toBeVisible();
     await page.getByRole('button', { name: /我的樹屋/ }).click();
     await expect(page.getByRole('button', { name: '熊貓竹葉，完成黑白棋子認識站' })).toBeVisible();
@@ -67,9 +56,9 @@ test('real worker activation timeout offers retry and succeeds on the second att
   try {
     await install(page, server.url);
     server.release();
-    await checkForRelease(page);
-    await page.getByRole('button', { name: '前往更新' }).click();
+    await page.getByRole('button', { name: '家長專區' }).click();
     await unlock(page);
+    await checkForRelease(page);
     await page.getByRole('button', { name: '立即更新' }).click();
     await expect(page.getByRole('button', { name: '更新中…' })).toBeDisabled();
     await expect(page.getByRole('button', { name: '重新嘗試' })).toBeVisible({ timeout: 35_000 });
@@ -77,5 +66,24 @@ test('real worker activation timeout offers retry and succeeds on the second att
     await page.getByRole('button', { name: '重新嘗試' }).click();
     await expect(page.getByText('更新已準備好，下次開啟時生效。')).toBeVisible();
     await expect(page.getByRole('heading', { name: '家長專區' })).toBeVisible();
+  } finally { await server.close(); }
+});
+
+test('a page from a release that waited for a parent is replaced without any tap', async ({ page }) => {
+  const server = await startUpdateServer();
+  try {
+    // Releases up to December 2026 never answered the new worker.
+    await page.addInitScript(() => {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'QIQI_RELEASE_PROBE') event.stopImmediatePropagation();
+      });
+    });
+    await install(page, server.url);
+    await page.getByRole('button', { name: /我的樹屋/ }).click();
+    await page.evaluate(() => { document.title = 'stuck release'; });
+    server.release();
+    await checkForRelease(page);
+    await expect(page).toHaveTitle('琪琪森林棋盤', { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: '琪琪森林' })).toBeVisible();
   } finally { await server.close(); }
 });

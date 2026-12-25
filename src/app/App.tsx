@@ -58,7 +58,8 @@ type Screen =
 export function App({
   storage,
   registerPwa = defaultPwaRegistrar,
-}: { storage?: StorageAdapter; registerPwa?: PwaRegistrar } = {}) {
+  reloadPage,
+}: { storage?: StorageAdapter; registerPwa?: PwaRegistrar; reloadPage?: () => void } = {}) {
   const [screen, setScreen] = useState<Screen>({ page: 'map' });
   const [appStorage] = useState(() => storage ?? defaultStorageAdapter());
   const [initialLoad] = useState(() => loadAppData(appStorage));
@@ -68,7 +69,7 @@ export function App({
     navigator.onLine !== false && !hasRememberedOfflineEvent()
   ));
   const [connectivityCheck, setConnectivityCheck] = useState(0);
-  const pwaNotice = usePwaNotice(registerPwa, screen.page);
+  const pwaNotice = usePwaNotice(registerPwa, screen.page, reloadPage);
   const savedInitialReconciliation = useRef(false);
 
   useEffect(() => {

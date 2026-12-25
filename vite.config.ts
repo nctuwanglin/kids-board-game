@@ -25,6 +25,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,webp,svg,woff2,mp3}'],
         navigateFallback: '/index.html',
+        globIgnores: ['sw-takeover.js'],
+        importScripts: ['/sw-takeover.js'],
       },
     }),
   ],
