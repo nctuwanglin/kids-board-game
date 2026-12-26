@@ -94,6 +94,7 @@ const ZOO = []; function animal(k) { if (ZOO[k]) return ZOO[k]; const A = [], pu
 const STAR = (() => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5, r = i % 2 ? .15 : .33; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelThickness: .035, bevelSize: .035, bevelSegments: 3 }); g.translate(0, 0, -.035); return g; })();
 const STONE = lathe([...curve([[0, 0], [.26, .015], [.42, .075], [.465, .14], [.42, .205], [.26, .265], [0, .28]], 36)], 40);
 
+const MORE = {}; // 其他檔案加進來的棋：{ side, make, move, props? }，見 kidscene.js
 window.Table3D = class {
   constructor(canvas) {
     this.cv = canvas; const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
@@ -115,7 +116,7 @@ window.Table3D = class {
 
   /* 擺好棋盤與桌上小物 */
   game(id, size) {
-    if (id === 'go') LAY.go.size(size || 9); const cards = this.cards = id === 'mahjong' || id === 'big2'; this.id = id; const L = this.L = LAY[id]; this.men.clear(); this.at.clear(); { const k = Math.max(12, (L.w || 10) * .85), c = this.sun.shadow.camera; c.left = c.bottom = -k; c.right = c.top = k; c.updateProjectionMatrix(); this.sun.position.set(-7, 15, 6).multiplyScalar(k / 12); c.far = 40 * k / 12; } this.floor.position.y = -TH; this.set.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.set.clear(); this.mk.clear(); this.st.clear(); if (cards) { this.table(id); this.yaw = 0; return; } const top = new T.MeshStandardMaterial({ map: TEX[id](), roughness: .5 }), side = new T.MeshStandardMaterial({ color: id === 'chess' ? '#4a2312' : id === 'halma' ? '#9a5f2a' : id === 'jungle' ? '#7a4a20' : id === 'go' ? '#c08a3e' : '#a8682c', roughness: .42 }); const H = TH;
+    if (LAY[id] && LAY[id].size) LAY[id].size(size || LAY[id].N); const X = MORE[id]; const cards = this.cards = id === 'mahjong' || id === 'big2'; this.id = id; const L = this.L = LAY[id]; this.men.clear(); this.at.clear(); { const k = Math.max(12, (L.w || 10) * .85), c = this.sun.shadow.camera; c.left = c.bottom = -k; c.right = c.top = k; c.updateProjectionMatrix(); this.sun.position.set(-7, 15, 6).multiplyScalar(k / 12); c.far = 40 * k / 12; } this.floor.position.y = -TH; this.set.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.set.clear(); this.mk.clear(); this.st.clear(); if (cards) { this.table(id); this.yaw = 0; return; } const top = new T.MeshStandardMaterial({ map: TEX[id](), roughness: .5 }), side = new T.MeshStandardMaterial({ color: X ? X.side : id === 'chess' ? '#4a2312' : id === 'halma' ? '#9a5f2a' : id === 'jungle' ? '#7a4a20' : id === 'go' ? '#c08a3e' : '#a8682c', roughness: .42 }); const H = TH;
     const b = L.round ? new T.Mesh(new T.CylinderGeometry(7, 6.8, H, 96), side) : new T.Mesh(new T.BoxGeometry(L.w, H, L.d), [side, side, top, side, side, side]);
     if (L.round) { const rim = new T.Mesh(new T.TorusGeometry(7, .13, 14, 120), side); rim.rotation.x = PI / 2; rim.castShadow = rim.receiveShadow = true; this.set.add(rim); const f = new T.Mesh(new T.CircleGeometry(7, 96), top); f.rotation.x = -PI / 2; f.position.y = .004; f.receiveShadow = true; this.set.add(f); }
     b.position.y = -H / 2; b.castShadow = b.receiveShadow = true; this.set.add(b); this.floor.position.y = -H; this.props(id, H); this.yaw = 0; }
@@ -123,6 +124,7 @@ window.Table3D = class {
   props(id, H) {
     const box = this.deco = new T.Group(); this.set.add(box); const add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y - H, z); o.castShadow = o.receiveShadow = true; box.add(o); return o; }, S = (c, r = .2) => new T.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: .6, side: 2 });
     const cup = (c, x, z, tea) => { const m = S(c); add(lathe(curve([[0, .05], [.7, .06], [1.15, .1], [1.38, .2], [1.36, .23], [1.1, .15], [.6, .11], [0, .11]], 60), 72), m, x, 0, z); add(lathe(curve([[.4, .1], [.44, .2], [.68, .42], [.82, .75], [.88, 1.08], [.85, 1.1], [.78, .78], [.62, .46], [.3, .32], [0, .3]], 70), 72), m, x, 0, z).receiveShadow = false; const t = add(new T.CircleGeometry(.795, 48), new T.MeshStandardMaterial({ color: tea, roughness: .5, envMapIntensity: .4 }), x, .9, z); t.rotation.x = -PI / 2; t.castShadow = false; };
+    if (MORE[id]) { if (MORE[id].props) MORE[id].props(this, (g, m, x, y, z) => { const o = add(g, m, x, y, z); this.set.add(o); return o; }); return; }
     if (id === 'chess') { cup('#f3f0e8', -7.4, -2.4, '#2b1206'); const h = add(new T.TorusGeometry(.3, .075, 12, 32, PI * 1.2), S('#f3f0e8'), -8.25, .66, -2.4); h.rotation.z = PI * .4; }
     else if (id === 'halma') { const m = S('#ffffff'); const bx = -7.3, bz = -5; add(lathe([[0, .05], [.7, .05], [1.2, .5], [1.5, 1], [1.43, 1], [1.1, .5], [0, .16]]), m, bx, 0, bz); [[0, 0], [1, 1], [-.4, 3], [.5, 2], [-.5, 4], [.1, 5], [.62, 0]].forEach(([, c], i) => { const a = i * 1.05, r = i ? .62 : 0; add(BALL.clone(), this.M.marble[c], bx + Math.cos(a) * r, i ? .72 : .52, bz + Math.sin(a) * r); }); }
     else if (id === 'go') { const N = LAY.go.N, b = (x, z, m) => { add(lathe(curve([[.5, 0], [1.05, .2], [1.3, .62], [1.2, 1.02], [1.05, 1.1], [1.02, 1.02], [1.12, .62], [.9, .3], [0, .2]], 50), 56), S('#7a3f18', .35), x, 0, z); for (let i = 0; i < 15; i++) { const a = i * 2.4, r = Math.sqrt(i / 15) * .82; const o = add(STONE.clone(), m, x + Math.cos(a) * r, .62 + (1 - r) * .22, z + Math.sin(a) * r); o.rotation.set(Math.sin(i) * .3, 0, Math.cos(i * 2) * .3); o.scale.setScalar(.8); } }; b(N / 2 + 2.1, N / 4, this.M.bs); b(-N / 2 - 2.1, -N / 4, this.M.ws); }
@@ -132,7 +134,8 @@ window.Table3D = class {
   /* 依狀態重新擺子 */
   make(p) {
     const g = new T.Group(), add = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; }; g.userData.p = p;
-    if (this.id === 'halma') { const m = add(BALL, this.M.marble[p]); m.position.y = .25; g.add(m); }
+    if (MORE[this.id]) g.add(...MORE[this.id].make(this, p, add, g));
+    else if (this.id === 'halma') { const m = add(BALL, this.M.marble[p]); m.position.y = .25; g.add(m); }
     else if (this.id === 'go') g.add(add(STONE, p === 1 ? this.M.bs : this.M.ws));
     else if (this.id === 'jungle') { const b = add(new T.CylinderGeometry(.45, .47, .13, 44), p > 15 ? this.M.blue : this.M.red); b.position.y = .065; const a = add(animal(p & 15), this.M.zoo), f = new T.Mesh(new T.PlaneGeometry(.78, .37), this.badge(p)); f.position.set(0, .22, .39); f.rotation.x = -.72; f.castShadow = true; g.add(b, a, f); }
     else if (this.id === 'chess') { const mat = p > 7 ? this.M.dark : this.M.light; for (const x of MEN[p & 7]) g.add(add(x, mat)); if ((p & 7) === 2) { g.rotation.y = p > 7 ? -.42 : .42; g.userData.fix = true; } }
@@ -151,6 +154,7 @@ window.Table3D = class {
   finish() { for (const o of [...this.tw]) { o.fn(1); this.tw.delete(o); o.res(); } }
   async hop(g, a, b, ms, h) { const [x, z] = this.L.pos(a), [X, Z] = this.L.pos(b); await this.tween(ms, t => { const e = ease(t); g.position.set(mix(x, X, e), Math.sin(t * PI) * h, mix(z, Z, e)); }); }
   async move(ev, by, snd) {
+    if (MORE[this.id] && await MORE[this.id].move(this, ev, by, snd)) return;
     if (this.id === 'go') { if (ev.f < 0) return; const g = this.make(ev.put), [x, z] = this.L.pos(ev.f), dead = ev.caps.map(q => { const d = this.at.get(q); this.at.delete(q); delete d.userData.q; return d; }); g.userData.q = ev.f; this.men.add(g); this.at.set(ev.f, g); await this.tween(190, t => g.position.set(x, (1 - t * t) * 2.2, z)); snd('wood'); if (dead.length) { snd('glass'); await this.tween(320, t => dead.forEach((d, i) => { d.position.y = ease(t) * (2 + i % 3 * .3); d.scale.setScalar(1 - t * .95); })); dead.forEach(d => this.men.remove(d)); } this.dirty = true; return; }
     const L = this.L, g = this.at.get(ev.f); if (!g) return;
     if (ev.flip) { const u = g.userData; u.f.material = this.face(ev.flip); u.p = ev.flip; snd('lift'); await this.tween(420, t => { u.k.rotation.x = PI * (1 - ease(t)); g.position.y = Math.sin(t * PI) * .9; }); snd('wood'); return; }
@@ -165,12 +169,12 @@ window.Table3D = class {
 
   /* 標記：可走、可吃、選取、上一步、將軍、提示 */
   marks(o) {
-    this.mk.clear(); const A = this.id === 'halma', R = this.id === 'chess' ? .43 : .485, add = (q, geo, c, op, y = .012) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); m.rotation.x = -PI / 2; const [x, z] = this.L.pos(q); m.position.set(x, y, z); m.renderOrder = 2; this.mk.add(m); return m; };
+    this.mk.clear(); const A = this.id === 'halma', R = this.L.ring || (this.id === 'chess' ? .43 : .485), add = (q, geo, c, op, y = .012) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); m.rotation.x = -PI / 2; const [x, z] = this.L.pos(q); m.position.set(x, y, z); m.renderOrder = 2; this.mk.add(m); return m; };
     const ring = (q, c, op = 1) => add(q, new T.RingGeometry(A ? .36 : R, A ? .45 : R + .075, 40), c, op, .016);
     if (this.id !== 'go') (o.last || []).forEach(q => ring(q, '#ffffff', .75)); if (o.check >= 0) add(o.check, new T.CircleGeometry(.56, 40), '#ff2a1a', .75); (o.hint || []).forEach(q => ring(q, '#00a2ff')); if (o.sel >= 0) ring(o.sel, '#19c25f');
     if (this.id === 'go') { if (o.last && o.last.length) add(o.last[0], new T.CircleGeometry(.15, 24), '#ff3b25', 1, .295).renderOrder = 4; if (o.ghost >= 0) { const g = this.make(o.t + 1), [x, z] = this.L.pos(o.ghost); g.children[0].material = g.children[0].material.clone(); Object.assign(g.children[0].material, { transparent: true, opacity: .62 }); g.position.set(x, 0, z); this.mk.add(g); ring(o.ghost, '#19c25f'); }
       if (o.own) o.own.forEach((c, q) => { const d = o.dead.has(q); if (this.at.has(q)) this.at.get(q).scale.setScalar(d ? .55 : 1); if (c && (d || !this.at.has(q))) add(q, new T.PlaneGeometry(.3, .3), c === 1 ? '#0c0c0c' : '#ffffff', 1, d ? .3 : .02).renderOrder = 4; }); }
-    (o.to || []).forEach(q => this.at.has(q) ? ring(q, '#ff2a1a') : add(q, new T.CircleGeometry(A ? .2 : .15, 28), '#19c25f', .95)); if (o.cur >= 0) add(o.cur, new T.RingGeometry(.5, .56, 4, 1, PI / 4), '#ffffff', 1, .02); this.dirty = true;
+    (o.to || []).forEach(q => this.at.has(q) ? ring(q, this.L.take || '#ff2a1a') : add(q, new T.CircleGeometry(this.L.dotr || (A ? .2 : .15), 28), this.L.dot || '#19c25f', .95)); if (o.cur >= 0) add(o.cur, new T.RingGeometry(.5, .56, 4, 1, PI / 4), '#ffffff', 1, .02); this.dirty = true;
     if (this.id !== 'go') for (const [q, g] of this.at) { const y = q === o.sel ? .22 : 0; if (Math.abs(g.position.y - y) > .01 && !this.tw.size) { const a = g.position.y; this.tween(110, t => { g.position.y = mix(a, y, t); }); } } }
 
   /* 教學用：星星、鎖住鏡頭並對準棋盤的一部分 */
@@ -208,7 +212,7 @@ window.Table3D = class {
   tapAt(x, y) { const b = this.cv.getBoundingClientRect(), p = this.pick((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), own = q => (this.hand || []).some(h => h.k === q); if (this.tall || !own(p.man)) p.man = this.handAt(x - b.left, y - b.top); this.ontap && this.ontap(p); } // 點手牌：以手指按下的位置為準，稍微滑動也算
   pick(x, y) {
     this.ray.setFromCamera({ x, y }, this.cam); let man = -1, cell = -1; for (const h of this.ray.intersectObjects(this.men.children, true)) { let o = h.object; while (o && o.userData.q === undefined && o !== this.men) o = o.parent; if (o && o.userData.q !== undefined) { man = o.userData.q; break; } }
-    const r = this.ray.ray, t = -r.origin.y / r.direction.y, X = r.origin.x + r.direction.x * t, Z = r.origin.z + r.direction.z * t; let bd = .56; for (let q = 0; q < this.L.n; q++) { const [a, b] = this.L.pos(q), d = Math.hypot(a - X, b - Z); if (d < bd) { bd = d; cell = q; } } return { man, cell }; }
+    const r = this.ray.ray, t = -r.origin.y / r.direction.y, X = r.origin.x + r.direction.x * t, Z = r.origin.z + r.direction.z * t; let bd = this.L.reach || .56; for (let q = 0; q < this.L.n; q++) { const [a, b] = this.L.pos(q), d = Math.hypot(a - X, b - Z); if (d < bd) { bd = d; cell = q; } } return { man, cell }; }
   step(q, dx, dy) { // 鍵盤方向鍵：往畫面上的方向找最近的格子
     const [x, z] = this.L.pos(q), s = Math.sin(this.az), c = Math.cos(this.az); let b = q, bs = 1e9; for (let i = 0; i < this.L.n; i++) { const [a, d] = this.L.pos(i), X = (a - x) * c - (d - z) * s, Y = (a - x) * s + (d - z) * c, f = X * dx + Y * dy, l = Math.abs(X * dy) + Math.abs(Y * dx); if (f > .2 && f + l * 2.2 < bs) { bs = f + l * 2.2; b = i; } } return b; }
   project(q) { const [x, z] = this.L.pos(q), v = new T.Vector3(x, .05, z).project(this.cam); return [(v.x + 1) / 2 * this.cv.clientWidth, (1 - v.y) / 2 * this.cv.clientHeight]; }
@@ -216,5 +220,5 @@ window.Table3D = class {
     if (calm.matches) return; const n = 140, m = new T.InstancedMesh(new T.PlaneGeometry(.2, .32), new T.MeshBasicMaterial({ side: 2, toneMapped: false }), n), o = new T.Object3D(), A = Array.from({ length: n }, () => [Math.random() * 16 - 8, 7 + Math.random() * 7, Math.random() * 14 - 7, Math.random() * 6, Math.random() * 6]); A.forEach((_, i) => m.setColorAt(i, new T.Color(cols[i % cols.length]))); this.sc.add(m);
     await this.tween(3400, t => { A.forEach(([x, y, z, r, s], i) => { o.position.set(x + Math.sin(t * 9 + r) * .5, y - t * 17, z); o.rotation.set(t * 14 + r, t * 9 + s, r); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; }); this.sc.remove(m); m.geometry.dispose(); m.dispose(); this.dirty = true; }
 };
-window.MARBLE = MARBLE; window.Kit3D = { LAY, cv, wood, merge, mix, ease, KAI, TH };
+window.MARBLE = MARBLE; window.Kit3D = { TEX, MORE, STAR, LAY, cv, wood, merge, mix, ease, KAI, TH };
 })();

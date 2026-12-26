@@ -1,0 +1,76 @@
+/* 森林模式：圖大、字大、按鈕大。沒有 .kid 時就是原本的棋桌。 */
+:root{--g1:#2f7d3b;--g2:#1f5a2b;--sun:#ffd24a;--cream:#fffaf0}
+:root[data-game=morris]{--c:#f2a0b5;--c2:#d9708d;--on:#1c1310;--p:radial-gradient(circle,#fff 30%,#0000 32%)}
+:root[data-game=grape]{--c:#8463bd;--c2:#55378b;--p:radial-gradient(circle,#fff 40%,#0000 42%)}
+:root[data-game=reversi]{--c:#a5c95c;--c2:#6f9a34;--on:#1c1310;--p:repeating-linear-gradient(90deg,#fff 0 6px,#0000 6px 34px)}
+:root:is([data-game=morris],[data-game=grape]) body::before{background-size:76px 76px;opacity:.16}
+/* 九位嚮導的圖：沒有指定就跟著現在的棋 */
+[data-k=morris],[data-game=morris]{--gx:0%;--gy:0%}[data-k=grape],[data-game=grape]{--gx:50%;--gy:0%}[data-k=reversi],[data-game=reversi]{--gx:100%;--gy:0%}
+[data-k=jungle],[data-game=jungle]{--gx:0%;--gy:50%}[data-k=halma],[data-game=halma]{--gx:50%;--gy:50%}[data-k=banqi],[data-game=banqi]{--gx:100%;--gy:50%}
+[data-k=xiangqi],[data-game=xiangqi]{--gx:0%;--gy:100%}[data-k=chess],[data-game=chess]{--gx:50%;--gy:100%}[data-k=go],[data-game=go]{--gx:100%;--gy:100%}
+.gd{display:block;background:url(art/guides.webp) var(--gx) var(--gy)/300% 300%}
+.stk{display:block;width:104px;height:104px;background:url(art/stickers.webp) 0 0/800% 500%}
+#home,#buddy,#homeb,#okid,#over .gd,#prize[hidden]{display:none}
+
+/* 首頁 */
+.home #home{display:block;position:absolute;inset:0;z-index:5;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#8fcf5b url(art/clearing.webp) center top/cover fixed;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.home #home,.home #home *{touch-action:pan-y}
+#homet{display:flex;align-items:center;gap:12px 20px;max-width:1120px;margin:0 auto 14px}#homet h1{font-size:48px;color:var(--g2);text-shadow:0 0 6px #fff,0 0 14px #fff,0 0 22px #fff}
+#hello{display:flex;align-items:center;gap:10px;min-height:64px;padding:4px 18px 4px 6px;border:0;border-radius:34px;background:var(--cream);font-size:20px;font-weight:700;box-shadow:0 4px 0 #0002}#hello .gd{width:56px;height:56px;border-radius:50%}
+#homet nav{display:flex;gap:10px;margin-left:auto}#homet nav button{min-height:64px;border:0;border-radius:20px;background:var(--cream);font-size:18px;font-weight:700;box-shadow:0 4px 0 #0002}
+#treeb{display:flex;align-items:center;gap:8px;padding-left:8px}#treeb i{width:50px;height:50px;background:url(art/tree.webp) center/contain no-repeat}#treeb span{color:#66564e;font-size:15px;font-variant-numeric:tabular-nums}
+#adultb{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#adultb span{position:relative;display:block;line-height:1.25}#adultb small{display:block;font-size:13px;font-weight:500;color:#66564e}#adultb::before{content:"";position:absolute;inset:0;background:var(--sun);transform:scaleX(0);transform-origin:left}#adultb.hold::before{transform:none;transition:transform 3s linear}
+#worlds{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1120px;margin:0 auto}
+.world{position:relative;display:block;padding:0;border:5px solid var(--cream);border-radius:26px;overflow:hidden;background:var(--cream);box-shadow:0 6px 0 #0003;text-align:left;transition:translate .12s}.world:hover{border-color:var(--cream);translate:0 -3px}.world:active{translate:0 4px}
+.pic{display:block;aspect-ratio:3;background:url(art/kingdoms.webp) var(--px) var(--py)/200% 400%;border-radius:20px 20px 0 0}
+.world[data-k=xiangqi]{--px:0%;--py:0%}.world[data-k=chess]{--px:100%;--py:0%}.world[data-k=halma]{--px:0%;--py:33.333%}.world[data-k=jungle]{--px:100%;--py:33.333%}.world[data-k=reversi]{--px:0%;--py:66.667%}.world[data-k=grape]{--px:100%;--py:66.667%}.world[data-k=morris]{--px:0%;--py:100%}
+.world[data-k=banqi] .pic{background:url(art/more.webp) 0 0/100% 200%}.world[data-k=go] .pic{background:url(art/more.webp) 0 100%/100% 200%}
+.world span{display:flex;align-items:baseline;gap:9px;padding:7px 14px 0}.world b{font:700 25px/1.25 var(--kai)}.world em{font-style:normal;font-size:16px;color:#66564e}
+.world small{display:flex;gap:4px;padding:3px 14px 10px}.world u{width:19px;height:19px;background:#e4dac8;clip-path:polygon(50% 0,63% 34%,100% 37%,71% 60%,81% 97%,50% 76%,19% 97%,29% 60%,0 37%,37% 34%)}.world u.ok{background:#ffb400}
+.world.next{border-color:var(--sun);animation:glow 1.6s infinite alternate ease-in-out}@keyframes glow{to{box-shadow:0 6px 0 #0003,0 0 0 8px #ffd24a88}}
+
+/* 選好世界後的三個大按鈕 */
+#door{text-align:center;padding:22px;border-radius:30px;background:var(--cream);width:min(520px,calc(100% - 24px))}#door>.gd{width:176px;height:176px;border-radius:50%;margin:0 auto 10px;border:6px solid var(--sun)}#door h2{font-size:38px;margin-bottom:4px}#ds{font-size:20px;font-weight:700}
+.big3{display:grid;gap:11px}.big3 button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:70px;border-radius:22px;font-size:24px;border-width:3px;background:#fff}.big3 svg{width:36px;height:36px;flex:none}.big3 .main{background:var(--g1);border-color:var(--g1);color:#fff}
+.plain{background:none!important;border:0!important;margin-top:8px;font-size:18px}
+
+/* 下棋時 */
+.kid #tabs,.kid #help,.kid #new,.kid #cam,.kid #logb,.kid #net,.kid #sub,.kid #who>i,.kid #log,.kid #ask{display:none}
+#homeb svg{width:28px;height:28px;flex:none}.kid #homeb,#homeb{display:flex;align-items:center;gap:6px;font-weight:700}
+.kid:not(.teaching) #homeb{order:-1;background:var(--cream);color:var(--ink);min-height:56px;font-size:20px;border-radius:18px;border:0;box-shadow:0 4px 0 #0002}.kid #top h1{margin-inline:auto}.kid .tools{margin-left:0}.kid .tools button{min-height:56px;font-size:18px;border-radius:18px}.kid #teach{box-shadow:0 4px 0 #0002}
+.kid #bar{border-radius:28px;padding:12px 16px;background:var(--cream);width:min(860px,calc(100% - 24px))}.kid #who{flex:1;gap:16px}.kid #buddy{display:block;flex:none;width:92px;height:92px;border-radius:50%;border:5px solid var(--sun);padding:0}.kid #say{font-size:25px;line-height:1.4;text-wrap:pretty}
+.kid .acts{gap:12px}.kid #undo,.kid #hint{display:grid;justify-items:center;align-content:center;gap:0;width:92px;height:92px;padding:0;border-radius:24px;border:3px solid #e9d9b8;font-size:17px;font-weight:700;background:#fff}.kid #hint{order:-1;border-color:var(--sun);background:#fff3c9}
+.kid #undo::before,.kid #hint::before{content:"";width:52px;height:52px;background:url(art/tokens.webp) 66.667% 100%/400% 400%}.kid #undo::before{background-position:100% 100%}
+.kid.asks #hint:not(:disabled){outline:0}
+.kid.go2 #ask{display:flex;height:auto}#tip:empty{display:none}[data-game=reversi] .kid #sub{display:block;font-size:17px;font-weight:700}.kid #btns button{min-height:58px;font-size:20px;border-radius:16px}.kid.go2 #bar{flex-wrap:wrap}.kid.go2 #btns{width:100%}
+.talk .gd:is(#buddy,#bunny){animation:bob .34s infinite alternate ease-in-out}@keyframes bob{from{transform:none}to{transform:translateY(-5px) rotate(-2.5deg)}}
+.kid #over{text-align:center;border-radius:30px;background:var(--cream)}.kid #over .gd{display:block;width:150px;height:150px;margin:0 auto 10px;border-radius:50%;border:6px solid var(--sun)}.kid #ob{display:none}.kid #okid{display:block;font-size:22px;font-weight:700}.kid #over .row{justify-content:center}.kid #over .row button{min-height:64px;font-size:21px;border-radius:18px;flex:1}
+#bunny.gd{background:url(art/guides.webp) var(--gx) var(--gy)/300% 300%;border-radius:50%;border:5px solid var(--sun)}#bunny.gd i{right:-5px;bottom:-5px}
+
+#mlist .stk{position:static;width:84px;height:84px;margin:-6px 0 -4px}#mlist .now .stk{animation:hop 1s infinite alternate ease-in-out}
+
+/* 得到貼紙 */
+#prize{position:absolute;z-index:6;left:50%;top:42%;translate:-50% -50%;display:grid;justify-items:center;gap:4px;padding:22px 34px;border-radius:32px;background:var(--cream);border:6px solid var(--sun);pointer-events:none;text-align:center;font-size:26px;line-height:1.35;white-space:nowrap}#prize .stk{width:168px;height:168px}#prize.on{animation:gift 2.6s both}@keyframes gift{0%{scale:.2;opacity:0}14%{scale:1.1;opacity:1}22%,86%{scale:1;opacity:1}to{scale:.8;opacity:0}}#prize.on .stk{animation:spin .7s .1s both}@keyframes spin{from{rotate:-160deg}to{rotate:0deg}}
+
+/* 樹屋 */
+#tree{padding:0;border-radius:28px;width:min(960px,calc(100% - 20px));height:calc(100% - 24px);max-height:900px;overflow:hidden;background:var(--cream)}#tree[open]{display:flex;flex-direction:column}
+#yard{position:relative;flex:1;overflow:hidden;background:url(art/tree.webp) center 62%/auto 92% no-repeat,url(art/clearing.webp) center/cover}#yard .stk{position:absolute;translate:-50% -50%;width:84px;height:84px}#tree .stk{touch-action:none;cursor:grab}
+#tray{display:flex;flex:none;gap:6px;overflow-x:auto;height:112px;align-items:center;padding:0 12px;touch-action:pan-x}#tray .stk{flex:none;width:88px;height:88px;touch-action:pan-x}#tray p{margin:auto;font-size:19px;font-weight:700;text-align:center}
+#tree .stk.fly{position:fixed;z-index:9;translate:-50% -50%;width:104px;height:104px;pointer-events:none;filter:drop-shadow(0 10px 8px #0005)}#tree header{position:absolute;z-index:2;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none}#tree h2{margin:0;font-size:34px;color:var(--g2);text-shadow:0 0 6px #fff,0 0 14px #fff}#tok{pointer-events:auto;min-height:56px;font-size:20px;border-radius:18px;border:0;background:var(--cream);font-weight:700}
+
+/* 家長專區、休息 */
+#ab table{width:100%;border-collapse:collapse;margin-bottom:18px;font-variant-numeric:tabular-nums}#ab th{text-align:left;font-size:14px;color:#66564e}#ab :is(td,th){padding:5px 0;border-bottom:1.5px solid var(--line)}#ab :is(td,th)+:is(td,th){text-align:right}#adult .note{font-size:14px;color:#66564e;margin-top:-8px}#adult{--c:#2f7d3b;--on:#fff}#adult .row{flex-wrap:wrap}#areset{white-space:normal}
+#rest{text-align:center;background:var(--cream);border-radius:30px}#rest .gd{width:180px;height:180px;border-radius:50%;margin:0 auto 12px}#rest p{font-size:22px;font-weight:700}#rest button{min-height:64px;min-width:200px;font-size:21px;border-radius:18px;background:var(--g1);border-color:var(--g1);color:#fff}
+
+/* 大人的棋桌現在有九種棋，分頁改成一排可以左右滑 */
+@media(max-width:1240px){body:not(.kid) #top{flex-wrap:wrap;padding-inline:14px}body:not(.kid) h1{font-size:28px}body:not(.kid) .tools{margin-left:auto}body:not(.kid) #tabs{order:3;width:100%;margin:0;background:#0002;border-radius:12px;padding:3px}body:not(.kid) #tabs button{flex:1;padding:0 4px}body:not(.kid) #log{top:122px}}
+@media(max-width:700px){body:not(.kid) #tabs{display:flex;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;position:relative}body:not(.kid) #tabs button{flex:none;padding:0 13px;touch-action:pan-x}
+  #homet{flex-wrap:wrap;gap:10px}#homet h1{font-size:36px;width:100%;text-align:center}#hello{width:100%;font-size:18px}#homet nav{width:100%;margin:0}#homet nav button{flex:1;font-size:17px;padding-inline:8px;justify-content:center}#worlds{grid-template-columns:1fr;gap:14px}.home #home{background-position:50% 0;padding-inline:12px}
+  .kid:not(.teaching) #homeb{font-size:17px;padding:0 10px}.kid #top{padding-inline:10px;gap:8px;flex-wrap:nowrap}.kid #top h1{font-size:22px;white-space:nowrap}.kid .tools button{font-size:16px;padding:0 10px;min-height:52px}.kid #bar{flex-direction:row;align-items:center;padding:10px}.kid.go2 #bar{flex-wrap:wrap}.kid #buddy{width:70px;height:70px}.kid #who{gap:10px}.kid #say{font-size:19px}.kid .acts{gap:8px}.kid #undo,.kid #hint{width:70px;height:76px;flex:none;font-size:15px}.kid :is(#undo,#hint)::before{width:42px;height:42px}
+  #door>.gd{width:128px;height:128px}#door h2{font-size:32px}.big3 button{min-height:64px;font-size:22px}#yard{background-size:auto 64%,cover;background-position:center 70%,center}#yard .stk{width:68px;height:68px}#tray .stk{width:76px;height:76px}}
+@media(max-width:600px){body:not(.kid) h1{display:none}:root:is([data-game=morris],[data-game=grape],[data-game=reversi]) #ask{height:auto}}
+@media(max-width:480px){.kid #bar{flex-wrap:wrap;gap:8px}.kid #who{flex:1 0 100%}.kid .acts{width:100%}.kid :is(#undo,#hint){display:flex;align-items:center;justify-content:center;gap:6px;flex:1;width:auto;height:56px;font-size:19px}.kid :is(#undo,#hint)::before{width:38px;height:38px}.kid #say{min-height:2.8em;display:flex;align-items:center}}
+@media(max-width:400px){#treen{display:none}}
+@media(max-width:380px){.kid #snd{display:none}}
+@media(min-width:701px) and (max-width:900px){#homet{flex-wrap:wrap}#homet h1{font-size:42px}#worlds{grid-template-columns:repeat(2,1fr)}}
+@media(max-height:520px) and (min-width:560px){.kid #bar{padding:5px 12px}.kid #buddy{width:58px;height:58px}.kid #undo,.kid #hint{width:74px;height:60px;font-size:14px}.kid :is(#undo,#hint)::before{width:34px;height:34px}.kid #say{font-size:19px}.kid:not(.teaching) #homeb,.kid .tools button{min-height:46px}#door{display:grid;grid-template-columns:150px 1fr;column-gap:18px;text-align:left}#door:not([open]){display:none}#door>.gd{grid-row:1/5;width:140px;height:140px}.big3 button{min-height:52px}#tray{height:84px}#tray .stk{width:70px;height:70px}#yard .stk{width:58px;height:58px}}
