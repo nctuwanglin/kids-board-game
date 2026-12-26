@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-game="xiangqi">
+<head>
+<meta charset="utf-8">
+<title>3D 棋桌</title>
+<meta name="claude:search" content="3D 棋桌：在瀏覽器裡玩的 3D 棋類合集，有象棋、暗棋、跳棋、西洋棋、圍棋、鬥獸棋。有給 5、6 歲小朋友的語音教學關卡，可對電腦或同機對弈，附提示、悔棋、棋譜與規則。畫面是木頭棋盤放在彩色桌布上，可轉動視角。3D board games: xiangqi, banqi, Chinese checkers, chess, Go, Dou Shou Qi.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="棋盤。方向鍵移動游標，Enter 選子與落子。"></canvas>
+<header id="top">
+  <h1>3D 棋桌</h1>
+  <nav id="tabs" aria-label="選擇棋種">
+    <button data-g="xiangqi">象棋</button><button data-g="banqi">暗棋</button><button data-g="halma">跳棋</button><button data-g="chess">西洋棋</button><button data-g="go">圍棋</button><button data-g="jungle">鬥獸棋</button>
+  </nav>
+  <div class="tools"><button id="teach">教我玩</button><button id="help">規則</button><button id="snd" aria-pressed="true">音效開</button></div>
+</header>
+<p id="toast" role="status" aria-live="polite"></p>
+<aside id="log" aria-label="棋譜"><h2 id="logt">棋譜</h2><ol id="moves"></ol></aside>
+<div id="tags"></div>
+<footer id="bar">
+  <div id="ask"><span id="tip"></span><div id="btns"></div></div>
+  <div id="who"><i></i><div><b id="say">正在擺棋盤</b><span id="sub">載入 3D 畫面</span></div></div>
+  <div class="acts"><button id="net" hidden>連線</button><button id="new" class="main">新局</button><button id="undo">悔棋</button><button id="hint">提示</button><button id="cam">俯視</button><button id="logb" aria-pressed="false">棋譜</button></div>
+</footer>
+<div id="ltop"><button id="lquit">離開</button><ol id="ldots" aria-hidden="true"></ol><button id="lredo">重來</button></div>
+<section id="lbar" aria-label="教學">
+  <button id="bunny" aria-label="再聽一次"><svg viewBox="0 0 100 108" aria-hidden="true"><g fill="#fff" stroke="#3b2a22" stroke-width="4" stroke-linejoin="round"><path d="M34 46C20 26 20 4 31 4s17 20 16 38z"/><path d="M66 46c14-20 14-42 3-42S52 24 53 42z"/><path d="M50 36c26 0 39 15 39 35 0 21-16 33-39 33S11 92 11 71c0-20 13-35 39-35z"/></g><path d="M34 34c-6-12-6-22-3-22s8 10 8 22zM66 34c6-12 6-22 3-22s-8 10-8 22z" fill="#ff9fb2"/><circle cx="35" cy="66" r="5.5" fill="#3b2a22"/><circle cx="65" cy="66" r="5.5" fill="#3b2a22"/><circle cx="24" cy="80" r="7" fill="#ffc2cd"/><circle cx="76" cy="80" r="7" fill="#ffc2cd"/><path d="M46 74h8l-4 5z" fill="#e8637c"/><path class="mouth" d="M40 83q10 11 20 0z" fill="#b23a50" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"/></svg><i aria-hidden="true"></i></button>
+  <div id="lbody"><p id="lsay" aria-live="polite"></p><p id="lrank" class="rank" hidden></p></div>
+  <div id="lbtns"></div>
+</section>
+<div id="hand" hidden aria-hidden="true"><svg viewBox="0 0 64 76"><path d="M22 6c5 0 8 3 8 8v20l20 5c6 2 9 6 8 12l-3 15c-1 5-4 8-9 8H29c-4 0-7-2-9-5L6 49c-3-5 3-11 8-7l3 3V14c0-5 1-8 5-8z" fill="#fff" stroke="#1c1310" stroke-width="4" stroke-linejoin="round"/></svg></div>
+<dialog id="map" aria-labelledby="mt"><h2 id="mt"></h2><p id="mvoice" hidden></p><div id="mlist"></div><div class="row"><button id="mclose">關閉</button></div></dialog>
+<dialog id="setup" aria-labelledby="st"><h2 id="st">新局</h2><div id="opts"></div><div class="row"><button id="cancel">取消</button><button id="go" class="main">開始下棋</button></div></dialog>
+<dialog id="rules" aria-labelledby="rt"><h2 id="rt"></h2><div id="rb"></div><div class="row"><button id="rok" class="main">知道了</button></div></dialog>
+<dialog id="promo" aria-labelledby="pt"><h2 id="pt">兵升變成</h2><div class="pick"><button data-p="5">皇后</button><button data-p="4">城堡</button><button data-p="3">主教</button><button data-p="2">騎士</button></div></dialog>
+<dialog id="over" aria-labelledby="ot"><h2 id="ot"></h2><div id="ob"></div><div class="row"><button id="look">看棋盤</button><button id="again" class="main">再來一局</button></div></dialog>
+<dialog id="room" aria-labelledby="rmt"><h2 id="rmt">四人連線</h2><div id="rmb"></div></dialog>
+<script src="vendor/three.min.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="go.js"></script>
+<script src="lessons.js"></script>
+<script src="scene.js"></script>
+<script src="teach.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
