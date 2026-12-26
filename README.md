@@ -1,5 +1,7 @@
 # 3D 棋桌（kids-board-game）
 
+**開始玩：<https://nctuwanglin.github.io/kids-board-game/>**
+
 象棋、暗棋、跳棋、西洋棋、圍棋、鬥獸棋，六種棋放在同一張 3D 桌上。可以對電腦、同機對弈，也有給 5、6 歲小朋友的「教我玩」關卡。純 HTML／CSS／JavaScript，不需要編譯。
 
 ## 教我玩
